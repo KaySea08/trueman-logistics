@@ -1,0 +1,15 @@
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { NotificationDeliveryStatus } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import { PaymentsService } from "./payments.service";
+
+@Injectable()
+export class PaymentWebhookWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PaymentWebhookWorker.name);
+  private active = false;
+  private timer: NodeJS.Timeout | null = null;
+  onModuleInit() { if (process.env.PAYMENT_WORKER_ENABLED !== "true") return; this.active = true; void this.run(); }
+  onModuleDestroy() { this.active = false; if (this.timer) clearTimeout(this.timer); }
+  private async run() { while (this.active) { try { const events = await this.prisma.paymentWebhookEvent.findMany({ where: { status: NotificationDeliveryStatus.QUEUED, availableAt: { lte: new Date() } }, orderBy: { createdAt: "asc" }, take: 20, select: { id: true } }); await Promise.all(events.map(({ id }) => this.payments.processWebhookEvent(id))); if (events.length) continue; } catch (error) { this.logger.error(`Payment webhook worker poll failed: ${error instanceof Error ? error.name : "UnknownError"}`); } await new Promise<void>((resolve) => { this.timer = setTimeout(() => { this.timer = null; resolve(); }, Number(process.env.PAYMENT_WORKER_POLL_MS ?? 1000)); }); } }
+  constructor(private readonly prisma: PrismaService, private readonly payments: PaymentsService) {}
+}

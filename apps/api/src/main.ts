@@ -5,7 +5,7 @@ import cookieParser = require("cookie-parser");
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bodyParser: true });
+  const app = await NestFactory.create(AppModule, { bodyParser: true, rawBody: true });
   const origins = (process.env.WEB_ORIGIN ?? "http://localhost:5173")
     .split(",")
     .map((x) => x.trim());
