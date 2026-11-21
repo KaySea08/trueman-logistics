@@ -5,10 +5,12 @@
   "scripts": {
     "start:dev": "prisma generate && nest start --watch",
     "start:quote-worker": "nest build && node dist/quotes/quote-worker.js",
+    "start:payment-worker": "nest build && node dist/payments/payment-worker.js",
     "start:quote-worker:prod": "node dist/quotes/quote-worker.js",
     "build": "nest build",
     "typecheck": "tsc --noEmit",
     "test:quotes": "tsx --test src/quotes/quotes.service.spec.ts",
+    "test:payments": "tsx --test src/payments/*.spec.ts",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",

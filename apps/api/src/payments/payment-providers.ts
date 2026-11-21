@@ -50,7 +50,7 @@ export class PaymentProviderAdapter {
       const payload = await response.json().catch(() => ({})) as { status?: boolean; data?: { authorization_url?: string; reference?: string } };
       if (!response.ok || !payload.status || !payload.data?.authorization_url || payload.data.reference !== input.reference)
         throw new Error("PaystackInitializationFailed");
-      return { checkoutUrl: payload.data.authorization_url };
+      return { checkoutUrl: checkoutUrl(this.provider, payload.data.authorization_url) };
     }
 
     const response = await fetch("https://api.flutterwave.com/v3/payments", {
@@ -70,7 +70,7 @@ export class PaymentProviderAdapter {
     const payload = await response.json().catch(() => ({})) as { status?: string; data?: { link?: string; id?: string | number } };
     if (!response.ok || payload.status !== "success" || !payload.data?.link)
       throw new Error("FlutterwaveInitializationFailed");
-    return { checkoutUrl: payload.data.link, providerTransactionId: payload.data.id == null ? undefined : String(payload.data.id) };
+    return { checkoutUrl: checkoutUrl(this.provider, payload.data.link) };
   }
 
   async verify(reference: string, providerTransactionId?: string | null): Promise<VerifiedPayment> {
@@ -169,6 +169,17 @@ export function providerFrom(value: string): Provider {
 }
 
 export function providerSupportsCurrency(provider: Provider, currency: string) {
+  const twoDecimalCurrencies = new Set(["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD", "AUD", "CHF", "CNY"]);
+  if (!twoDecimalCurrencies.has(currency.toUpperCase())) return false;
   const configured = (process.env.PAYMENT_SUPPORTED_CURRENCIES ?? "GHS").split(",").map((part) => part.trim().toUpperCase()).filter(Boolean);
   return configured.includes(currency.toUpperCase()) && (provider === "FLUTTERWAVE" || currency.toUpperCase() === "GHS");
+}
+
+function checkoutUrl(provider: Provider, value: string) {
+  let url: URL;
+  try { url = new URL(value); }
+  catch { throw new Error("ProviderCheckoutUrlInvalid"); }
+  const host = provider === "PAYSTACK" ? "checkout.paystack.com" : "checkout.flutterwave.com";
+  if (url.protocol !== "https:" || url.hostname !== host || url.username || url.password || url.port) throw new Error("ProviderCheckoutUrlInvalid");
+  return url.toString();
 }

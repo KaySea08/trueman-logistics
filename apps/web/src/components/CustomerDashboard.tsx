@@ -7,13 +7,15 @@ import {
   CircleAlert,
   FileText,
   LogOut,
+  CreditCard,
+  Bell,
   PackageCheck,
   RefreshCw,
   Truck,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { apiRequest, ApiError } from "../api/client";
+import { apiRequest, ApiError, API_BASE_URL } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import Brand from "./Brand";
 import { useModalFocus } from "../hooks/useModalFocus";
@@ -33,13 +35,52 @@ type ShipmentEvent = {
 };
 
 type CustomerShipment = {
+  id: string;
   shipmentNumber: string;
   status: string;
+  reviewStatus: string;
+  currency: string;
+  quotedAmount: string | null;
+  quote: { status: string } | null;
+  payments: { status: string }[];
   mode: string;
   updatedAt: string;
   estimatedDelivery: string | null;
   addresses: Address[];
   events: ShipmentEvent[];
+};
+
+type CustomerPayment = {
+  id: string;
+  provider: string;
+  reference: string | null;
+  providerTransactionId?: string | null;
+  amount: string;
+  currency: string;
+  status: string;
+  checkoutUrl: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  message?: string;
+  shipment: { shipmentNumber: string } | null;
+};
+
+type CustomerNotification = {
+  id: string;
+  title: string | null;
+  body: string | null;
+  readAt: string | null;
+  createdAt: string;
+  shipment: { shipmentNumber: string } | null;
+};
+
+type NotificationPreferences = {
+  emailEnabled: boolean;
+  whatsappEnabled: boolean;
+  inAppEnabled: boolean;
+  shipmentUpdates: boolean;
+  paymentUpdates: boolean;
+  whatsappConsentedAt: string | null;
 };
 
 type CustomerQuote = {
@@ -96,10 +137,11 @@ function formatStatus(value: string) {
 }
 
 function statusTone(value: string) {
-  if (["DELIVERED", "CUSTOMS_CLEARED", "APPROVED"].includes(value))
+  if (["DELIVERED", "CUSTOMS_CLEARED", "APPROVED", "SUCCESSFUL", "PAID", "READ"].includes(value))
     return "good";
+  if (["FAILED", "CANCELLED", "EXPIRED", "DISPUTED"].includes(value)) return "bad";
   if (
-    ["CUSTOMS_PROCESSING", "HELD_FOR_INSPECTION", "PENDING_REVIEW"].includes(
+    ["CUSTOMS_PROCESSING", "HELD_FOR_INSPECTION", "PENDING_REVIEW", "REFUND_PENDING", "PARTIALLY_REFUNDED"].includes(
       value,
     )
   )
@@ -175,6 +217,28 @@ export default function CustomerDashboard({
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
+  const paymentsQuery = useQuery({
+    queryKey: ["customer", user?.id, "payments"],
+    enabled: Boolean(user),
+    queryFn: () => apiRequest<CustomerPayment[]>("/payments/me"),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+  const notificationsQuery = useQuery({
+    queryKey: ["customer", user?.id, "notifications"],
+    enabled: Boolean(user),
+    queryFn: () => apiRequest<CustomerNotification[]>("/notifications/me"),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+  const preferencesQuery = useQuery({
+    queryKey: ["customer", user?.id, "notification-preferences"],
+    enabled: Boolean(user),
+    queryFn: () => apiRequest<NotificationPreferences>("/notifications/preferences"),
+  });
+  const [paymentError, setPaymentError] = useState("");
+  const [preferenceError, setPreferenceError] = useState("");
+  const [startingPayment, setStartingPayment] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -199,6 +263,28 @@ export default function CustomerDashboard({
     quotesQuery.data,
     quotesQuery.isLoading,
   ]);
+
+  useEffect(() => {
+    const reference = new URLSearchParams(location.search).get("payment_ref");
+    if (!reference) return;
+    const transactionId = new URLSearchParams(location.search).get("transaction_id");
+    let active = true;
+    void apiRequest<CustomerPayment>("/payments/verify", {
+      method: "POST",
+      body: JSON.stringify({ reference, ...(transactionId ? { transactionId } : {}) }),
+    }).then(async () => {
+      if (!active) return;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["customer", user?.id, "payments"] }),
+        queryClient.invalidateQueries({ queryKey: ["customer", user?.id, "notifications"] }),
+      ]);
+    }).catch(() => {
+      if (active) setPaymentError("We couldn't verify the payment yet. Check payment history in a moment.");
+    }).finally(() => {
+      if (active) navigate(location.pathname, { replace: true });
+    });
+    return () => { active = false; };
+  }, [location.pathname, location.search, navigate, queryClient, user?.id]);
 
   useEffect(() => {
     const failedSession = [
@@ -271,6 +357,55 @@ export default function CustomerDashboard({
     }
   }
 
+  async function startPayment(shipment: CustomerShipment, provider: "PAYSTACK" | "FLUTTERWAVE") {
+    setStartingPayment(`${shipment.id}:${provider}`);
+    setPaymentError("");
+    try {
+      const result = await apiRequest<CustomerPayment>("/payments/checkout", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ shipmentId: shipment.id, provider }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ["customer", user?.id, "payments"] });
+      if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+      else if (result.status === "SUCCESSFUL") await queryClient.invalidateQueries({ queryKey: ["customer", user?.id, "shipments"] });
+      else if (result.message) setPaymentError(result.message);
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : "We couldn't start checkout. Please try again.");
+    } finally {
+      setStartingPayment(null);
+    }
+  }
+
+  async function markNotificationRead(id: string) {
+    await apiRequest(`/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" });
+    await queryClient.invalidateQueries({ queryKey: ["customer", user?.id, "notifications"] });
+  }
+
+  async function updateNotificationPreference(key: "emailEnabled" | "whatsappEnabled" | "inAppEnabled" | "shipmentUpdates" | "paymentUpdates", value: boolean) {
+    setPreferenceError("");
+    try {
+      if (key === "whatsappEnabled") {
+        await apiRequest("/notifications/whatsapp-consent", { method: "POST", body: JSON.stringify({ enabled: value }) });
+      } else {
+        await apiRequest("/notifications/preferences", { method: "PATCH", body: JSON.stringify({ [key]: value }) });
+      }
+      await preferencesQuery.refetch();
+    } catch (error) {
+      setPreferenceError(error instanceof Error ? error.message : "We couldn't save these notification preferences.");
+    }
+  }
+
+  async function verifyPayment(reference: string) {
+    setPaymentError("");
+    try {
+      await apiRequest("/payments/verify", { method: "POST", body: JSON.stringify({ reference }) });
+      await Promise.all([paymentsQuery.refetch(), notificationsQuery.refetch()]);
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : "Payment status could not be checked. Please retry.");
+    }
+  }
+
   const outstandingQuotes = (quotesQuery.data ?? []).filter(
     (quote) => quote.status === "QUOTED",
   );
@@ -286,6 +421,8 @@ export default function CustomerDashboard({
             </a>
             <a href="#active-shipments">Shipments</a>
             <a href="#outstanding-quotes">Quotes</a>
+            <a href="#payment-history">Payments</a>
+            <a href="#notification-inbox">Updates</a>
           </nav>
           <div className="customer-dashboard-user">
             <span>
@@ -800,6 +937,70 @@ export default function CustomerDashboard({
             )}
           </section>
         </div>
+
+        <section className="customer-finance-section" id="payment-history" aria-labelledby="payment-history-title">
+          <div className="customer-section-heading">
+            <div className="customer-section-icon"><CreditCard size={19} /></div>
+            <div><h2 id="payment-history-title">Payments</h2><p>Approved shipment balances and recent payment activity</p></div>
+          </div>
+          {paymentError && <p className="customer-dashboard-error" role="alert">{paymentError}</p>}
+          {paymentsQuery.isError && <p className="customer-dashboard-error" role="alert">Payment history could not load. <button type="button" onClick={() => void paymentsQuery.refetch()}>Retry</button></p>}
+          <div className="customer-finance-layout">
+            <div>
+              <h3>Ready to pay</h3>
+              {(shipmentsQuery.data ?? []).filter((shipment) => shipment.reviewStatus === "APPROVED" && shipment.quote?.status === "ACCEPTED" && shipment.quotedAmount && !["SUCCESSFUL", "PAID"].includes(shipment.payments[0]?.status ?? "")).map((shipment) => (
+                <article className="customer-payment-ready" key={shipment.id}>
+                  <span><b>{shipment.shipmentNumber}</b><small>{formatMoney(shipment.quotedAmount!, shipment.currency)} · {formatStatus(shipment.reviewStatus)}</small></span>
+                  <div>
+                    <button type="button" disabled={startingPayment !== null} onClick={() => void startPayment(shipment, "PAYSTACK")}>{startingPayment === `${shipment.id}:PAYSTACK` ? "Opening…" : "Pay with Paystack"}</button>
+                    <button type="button" className="customer-payment-secondary" disabled={startingPayment !== null} onClick={() => void startPayment(shipment, "FLUTTERWAVE")}>{startingPayment === `${shipment.id}:FLUTTERWAVE` ? "Opening…" : "Pay with Flutterwave"}</button>
+                  </div>
+                </article>
+              ))}
+              {paymentsQuery.isSuccess && (shipmentsQuery.data ?? []).every((shipment) => shipment.reviewStatus !== "APPROVED" || shipment.quote?.status !== "ACCEPTED" || !shipment.quotedAmount || ["SUCCESSFUL", "PAID"].includes(shipment.payments[0]?.status ?? "")) && <p className="customer-subtext">There are no approved shipment balances ready for payment.</p>}
+            </div>
+            <div>
+              <h3>Payment history</h3>
+              {paymentsQuery.isLoading && <p className="customer-subtext">Loading payments…</p>}
+              {paymentsQuery.isSuccess && !paymentsQuery.data.length && <p className="customer-subtext">Your completed and in-progress payments will appear here.</p>}
+              <ul className="customer-payment-list">
+                {paymentsQuery.data?.map((payment) => <li key={payment.id}>
+                  <span><b>{payment.shipment?.shipmentNumber ?? "Shipment payment"}</b><small>{formatMoney(payment.amount, payment.currency)} · {formatStatus(payment.provider)}</small></span>
+                  <span className={`customer-status ${statusTone(payment.status)}`}>{formatStatus(payment.status)}</span>
+                  {payment.status === "PENDING" && payment.checkoutUrl && <a href={payment.checkoutUrl} rel="noreferrer">Resume checkout</a>}
+                  {["PENDING", "PROCESSING"].includes(payment.status) && payment.reference && <button type="button" className="customer-payment-check" onClick={() => void verifyPayment(payment.reference!)}>Check status</button>}
+                  {["SUCCESSFUL", "PAID", "REFUNDED", "PARTIALLY_REFUNDED"].includes(payment.status) && <a href={`${API_BASE_URL}/payments/${encodeURIComponent(payment.id)}/receipt.pdf`}>Receipt PDF</a>}
+                </li>)}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="customer-finance-section customer-notification-section" id="notification-inbox" aria-labelledby="notification-title">
+          <div className="customer-section-heading">
+            <div className="customer-section-icon"><Bell size={19} /></div>
+            <div><h2 id="notification-title">Account updates</h2><p>Payment and shipment notices</p></div>
+          </div>
+          {notificationsQuery.isError && <p className="customer-dashboard-error" role="alert">Updates could not load. <button type="button" onClick={() => void notificationsQuery.refetch()}>Retry</button></p>}
+          {notificationsQuery.isSuccess && !notificationsQuery.data.length && <p className="customer-subtext">You’re all caught up. New account updates will show here.</p>}
+          <ul className="customer-notification-list">
+            {notificationsQuery.data?.map((notification) => <li key={notification.id} className={notification.readAt ? "is-read" : "is-unread"}>
+              <span><b>{notification.title || "Account update"}</b><small>{notification.body}{notification.shipment ? ` · ${notification.shipment.shipmentNumber}` : ""}</small><time dateTime={notification.createdAt}>{formatDateTime(notification.createdAt)}</time></span>
+              {!notification.readAt && <button type="button" onClick={() => void markNotificationRead(notification.id)}>Mark read</button>}
+            </li>)}
+          </ul>
+          <div className="customer-notification-preferences">
+            <h3>Delivery preferences</h3>
+            {preferenceError && <p className="customer-dashboard-error" role="alert">{preferenceError}</p>}
+            {preferencesQuery.data && <div className="customer-preference-controls">
+              <label><input type="checkbox" checked={preferencesQuery.data.emailEnabled} onChange={(event) => void updateNotificationPreference("emailEnabled", event.target.checked)} /> Email updates</label>
+              <label><input type="checkbox" checked={preferencesQuery.data.inAppEnabled} onChange={(event) => void updateNotificationPreference("inAppEnabled", event.target.checked)} /> In-app inbox</label>
+              <label><input type="checkbox" checked={preferencesQuery.data.shipmentUpdates} onChange={(event) => void updateNotificationPreference("shipmentUpdates", event.target.checked)} /> Shipment updates</label>
+              <label><input type="checkbox" checked={preferencesQuery.data.paymentUpdates} onChange={(event) => void updateNotificationPreference("paymentUpdates", event.target.checked)} /> Payment updates</label>
+              <label><input type="checkbox" checked={preferencesQuery.data.whatsappEnabled} onChange={(event) => void updateNotificationPreference("whatsappEnabled", event.target.checked)} /> WhatsApp updates <small>Requires a verified number and opt-in.</small></label>
+            </div>}
+          </div>
+        </section>
       </main>
 
       {reviewingQuote && (
@@ -832,6 +1033,7 @@ export default function CustomerDashboard({
               {acceptance ? "Quote accepted" : "Review quotation"}
             </h2>
             <p className="customer-reference">{reviewingQuote.quoteNumber}</p>
+            <a className="customer-quote-pdf-link" href={`${API_BASE_URL}/quotes/${encodeURIComponent(reviewingQuote.id)}/pdf`}>Download quotation PDF</a>
             <dl className="customer-quote-details">
               <div>
                 <dt>Destination</dt>

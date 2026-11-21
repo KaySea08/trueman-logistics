@@ -18,6 +18,7 @@ import Redis from "ioredis";
 import { REDIS } from "../redis/redis.module";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../common/audit.service";
+import { queueCustomerNotification } from "../payments/notification-queue";
 import {
   AssignmentListQueryDto,
   AssignShipmentDto,
@@ -619,6 +620,11 @@ export class OperationsService {
           locationLabel: event.locationLabel,
         },
       });
+      const customer = await tx.customer.findUnique({ where: { id: shipment.customerId }, select: { userId: true } });
+      if (customer) {
+        const label = dto.status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+        await queueCustomerNotification(tx, { userId: customer.userId, shipmentId, eventKey: `shipment:${shipmentId}:status:${event.id}`, templateKey: "SHIPMENT_STATUS_UPDATED", title: "Shipment update", body: `Your shipment status is now ${label}.${dto.locationLabel?.trim() ? ` Location: ${dto.locationLabel.trim()}.` : ""}`, category: "shipment" });
+      }
       return event;
     });
 

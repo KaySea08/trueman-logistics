@@ -473,6 +473,7 @@ model PaymentEvent {
   metadata Json?
   createdAt DateTime @default(now())
   @@index([paymentId, createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model PaymentWebhookEvent {

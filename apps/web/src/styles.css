@@ -3578,6 +3578,94 @@ main > section:not(.china-hero) p,
   border-color: #c90816;
   color: #a80712;
 }
+.customer-finance-section {
+  margin-top: 30px;
+  padding: 24px 26px 26px;
+  background: #fff;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+}
+.customer-finance-section .customer-section-heading { margin-bottom: 22px; }
+.customer-finance-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 34px;
+}
+.customer-finance-layout h3 {
+  margin: 0 0 12px;
+  color: #293c4f;
+  font-size: 13px;
+  font-weight: 750;
+}
+.customer-payment-ready,
+.customer-payment-list li,
+.customer-notification-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 0;
+  border-top: 1px solid #e8edf1;
+}
+.customer-payment-ready > span,
+.customer-payment-list li > span:first-child,
+.customer-notification-list li > span {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.customer-payment-ready b,
+.customer-payment-list b,
+.customer-notification-list b { color: #1c2e3d; font-size: 12px; }
+.customer-payment-ready small,
+.customer-payment-list small,
+.customer-notification-list small,
+.customer-notification-list time { color: #617382; font-size: 11px; line-height: 1.5; }
+.customer-payment-ready > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.customer-payment-ready button,
+.customer-notification-list button {
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid #174a68;
+  border-radius: 4px;
+  background: #174a68;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.customer-payment-ready button.customer-payment-secondary { color: #174a68; background: #fff; }
+.customer-payment-ready button:hover,
+.customer-notification-list button:hover { background: #103b56; border-color: #103b56; color: #fff; }
+.customer-payment-ready button:disabled { opacity: .55; cursor: wait; }
+.customer-payment-list,
+.customer-notification-list { margin: 0; padding: 0; list-style: none; }
+.customer-payment-list li { align-items: flex-start; }
+.customer-payment-list li > a { color: #174a68; font-size: 11px; font-weight: 700; }
+.customer-quote-pdf-link { display: inline-flex; margin: 2px 0 14px; color: #174a68; font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
+.customer-notification-list li { align-items: flex-start; }
+.customer-notification-list li.is-unread { background: #f7fafc; }
+.customer-notification-list time { margin-top: 2px; }
+.customer-notification-list button { flex: 0 0 auto; background: #fff; color: #174a68; }
+.customer-finance-section .customer-dashboard-error { margin: 0 0 16px; }
+.customer-payment-check {
+  border: 0;
+  background: none;
+  color: #174a68;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.customer-notification-preferences { margin-top: 24px; padding-top: 18px; border-top: 1px solid #e1e6eb; }
+.customer-notification-preferences h3 { margin: 0 0 12px; color: #293c4f; font-size: 13px; }
+.customer-preference-controls { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.customer-preference-controls label { display: flex; align-items: center; gap: 8px; min-height: 36px; color: #344b5e; font-size: 12px; }
+.customer-preference-controls input { width: 16px; height: 16px; accent-color: #174a68; }
+.customer-preference-controls small { color: #617382; }
 .customer-dashboard-main {
   width: min(1280px, calc(100% - 64px));
   margin: 0 auto;
@@ -3848,6 +3936,10 @@ main > section:not(.china-hero) p,
 .customer-status.good {
   background: #e8f4ec;
   color: #247341;
+}
+.customer-status.bad {
+  background: #fff0ef;
+  color: #a80712;
 }
 .customer-status.attention {
   background: #fff2d6;
@@ -4139,6 +4231,12 @@ main > section:not(.china-hero) p,
   }
 }
 @media (max-width: 760px) {
+  .customer-finance-section { padding: 19px 16px 20px; }
+  .customer-finance-layout { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .customer-payment-ready { align-items: flex-start; flex-direction: column; }
+  .customer-payment-ready > div { justify-content: flex-start; width: 100%; }
+  .customer-payment-ready button { min-height: 42px; }
+  .customer-notification-list li { gap: 10px; }
   .customer-dashboard-header-inner,
   .customer-dashboard-main {
     width: calc(100% - 32px);

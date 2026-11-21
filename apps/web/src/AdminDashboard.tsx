@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Truck,
   Users,
+  WalletCards,
   XCircle,
 } from "lucide-react";
 import Brand from "./components/Brand";
@@ -23,6 +24,7 @@ import AdminQuoteRequests from "./components/AdminQuoteRequests";
 import AdminStaffDirectory from "./components/AdminStaffDirectory";
 import AdminDepartments from "./components/AdminDepartments";
 import AdminAccountSecurity from "./components/AdminAccountSecurity";
+import AdminFinance from "./components/AdminFinance";
 import { AdminAssignments, AdminAuditHistory, AdminConfiguration, AdminRoleManager, AdminSessions } from "./components/AdminGovernance";
 import { apiFetch } from "./api/client";
 import "./admin.css";
@@ -123,6 +125,7 @@ type AdminTab =
   | "sessions"
   | "audit"
   | "configuration"
+  | "finance"
   | "account";
 
 const shipmentStatuses = [
@@ -233,6 +236,7 @@ export default function AdminDashboard() {
   const canManageRoles = !mustChangePassword && permissions.includes("roles:manage");
   const canManageSessions = !mustChangePassword && permissions.includes("sessions:manage");
   const canReadAudit = !mustChangePassword && permissions.includes("audit:read");
+  const canAccessFinance = !mustChangePassword && permissions.includes("finance:read");
 
   const navigationGroup =
     tab === "shipments" || tab === "activity" || tab === "assignments"
@@ -241,13 +245,16 @@ export default function AdminDashboard() {
         ? "quotes"
         : tab === "staff" || tab === "departments" || tab === "roles"
           ? "people"
-          : "security";
-  const openNavigationGroup = (group: "operations" | "quotes" | "people" | "security") => {
+          : tab === "finance"
+            ? "finance"
+            : "security";
+  const openNavigationGroup = (group: "operations" | "quotes" | "people" | "security" | "finance") => {
     if (group === "operations") setTab("shipments");
     else if (group === "quotes") setTab("quotes");
     else if (group === "people") {
       setTab(canManageStaff ? "staff" : canManageDepartments ? "departments" : "roles");
-    } else setTab(canManageSessions ? "sessions" : canReadAudit ? "audit" : canManageDepartments ? "configuration" : "account");
+    } else if (group === "finance") setTab("finance");
+    else setTab(canManageSessions ? "sessions" : canReadAudit ? "audit" : canManageDepartments ? "configuration" : "account");
   };
   const sectionTabs: { value: AdminTab; label: string }[] =
     navigationGroup === "operations"
@@ -269,7 +276,9 @@ export default function AdminDashboard() {
               ...(canManageDepartments ? [{ value: "configuration" as const, label: "System configuration" }] : []),
               { value: "account", label: "Account security" },
             ]
-          : [];
+          : navigationGroup === "finance"
+            ? [{ value: "finance", label: "Payments & integrations" }]
+            : [];
 
   const query = useMemo(() => {
     const params = new URLSearchParams({ page: "1", pageSize: "50" });
@@ -325,6 +334,7 @@ export default function AdminDashboard() {
       nextPermissions.includes("rates:manage");
     const hasStaff = nextPermissions.includes("staff:manage");
     const hasDepartments = nextPermissions.includes("system:manage");
+    const hasFinance = nextPermissions.includes("finance:read");
     setPermissions(nextPermissions);
     setRoles(nextRoles);
     setMustChangePassword(Boolean(session.mustChangePassword));
@@ -337,6 +347,8 @@ export default function AdminDashboard() {
             ? "quotes"
             : hasStaff
               ? "staff"
+              : hasFinance
+                ? "finance"
               : hasDepartments
                 ? "departments"
                 : "account",
@@ -842,6 +854,11 @@ export default function AdminDashboard() {
               <Package size={17} /> Quote requests
             </button>
           )}
+          {canAccessFinance && (
+            <button className={navigationGroup === "finance" ? "active" : ""} aria-current={navigationGroup === "finance" ? "page" : undefined} onClick={() => openNavigationGroup("finance")}>
+              <WalletCards size={17} /> Payments &amp; integrations
+            </button>
+          )}
           {(canManageStaff || canManageDepartments || canManageRoles) && (
             <button className={navigationGroup === "people" ? "active" : ""} aria-current={navigationGroup === "people" ? "page" : undefined} onClick={() => openNavigationGroup("people")}>
               <Users size={17} /> Staff &amp; access
@@ -888,6 +905,8 @@ export default function AdminDashboard() {
                                 ? "Audit history"
                                 : tab === "configuration"
                                   ? "System configuration"
+                                  : tab === "finance"
+                                    ? "Finance & Integrations"
                         : "Staff activity"}
             </h1>
           </div>
@@ -1140,6 +1159,8 @@ export default function AdminDashboard() {
           <AdminAuditHistory />
         ) : tab === "configuration" ? (
           <AdminConfiguration />
+        ) : tab === "finance" ? (
+          <AdminFinance canManage={permissions.includes("finance:manage")} />
         ) : tab === "account" ? (
           <AdminAccountSecurity
             required={mustChangePassword}

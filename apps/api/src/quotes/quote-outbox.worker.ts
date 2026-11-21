@@ -299,6 +299,20 @@ export class QuoteOutboxWorker implements OnModuleInit, OnModuleDestroy {
             quoteNumber: quote.quoteNumber,
           },
         });
+        await tx.notification.upsert({
+          where: { eventKey: `quote:${quote.id}:ready` },
+          create: {
+            userId: quote.quoteRequest!.customer.user.id,
+            eventKey: `quote:${quote.id}:ready`,
+            channel: "IN_APP",
+            destinationDigest: "IN_APP",
+            templateKey: "QUOTE_READY",
+            title: "Your quotation is ready",
+            body: `Quotation ${quote.quoteNumber} is ready to review in your account.`,
+            status: "SENT",
+          },
+          update: {},
+        });
       }
     });
 

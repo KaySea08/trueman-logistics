@@ -113,4 +113,28 @@ export class MailService {
       ].join("\n"),
     });
   }
+
+  async sendAccountNotification(to: string, subject: string, text: string, idempotencyKey: string) {
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ from: process.env.RESEND_FROM ?? process.env.MAIL_FROM ?? "Trueman Logistics <no-reply@trueman.local>", to, subject, text }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) throw new Error("ResendDeliveryFailed");
+      const payload = await response.json().catch(() => ({})) as { id?: string };
+      return payload.id ?? null;
+    }
+    const transporter = this.getTransporter();
+    const result = await transporter.sendMail({
+      from: process.env.MAIL_FROM ?? "Trueman Logistics <no-reply@trueman.local>",
+      to,
+      messageId: this.messageId(idempotencyKey),
+      subject,
+      text,
+    });
+    return result.messageId ?? null;
+  }
 }

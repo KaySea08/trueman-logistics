@@ -2327,3 +2327,54 @@
     font-size: 11px;
   }
 }
+/* Phase 7 finance workspace */
+.admin-finance-workspace { display: grid; gap: 20px; }
+.admin-finance-overview { padding-bottom: 18px; }
+.admin-integration-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.admin-integration-item { padding: 18px 0; border-top: 1px solid var(--admin-line); }
+.admin-integration-title { display: flex; align-items: center; gap: 10px; }
+.admin-integration-title h3 { margin: 0; color: var(--admin-ink); font-size: 14px; }
+.admin-integration-icon { display: grid; width: 34px; height: 34px; place-items: center; color: var(--admin-action); background: #edf4f7; border-radius: 6px; }
+.admin-integration-item dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+.admin-integration-item dl > div { display: grid; gap: 5px; }
+.admin-integration-item dt { color: var(--admin-muted); font-size: 11px; }
+.admin-integration-item dd { margin: 0; color: var(--admin-ink); font-size: 12px; font-weight: 700; }
+.admin-integration-item dd.configured { color: var(--admin-success); }
+.admin-integration-item dd.not-configured { color: var(--admin-warning); }
+.admin-integration-item > button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 8px 11px; border: 1px solid var(--admin-action); border-radius: 4px; background: var(--admin-action); color: white; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.admin-integration-item > button:disabled { opacity: .48; cursor: not-allowed; }
+.admin-channel-status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--admin-line); }
+.admin-channel-status > div { display: grid; gap: 5px; }
+.admin-channel-status b { color: var(--admin-ink); font-size: 11px; }
+.admin-channel-status span,.admin-finance-observed { color: var(--admin-muted); font-size: 11px; }
+.admin-finance-observed { margin: 15px 0 0; text-align: right; }
+.admin-finance-notice { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #cde8d8; border-radius: 4px; color: var(--admin-success); background: var(--admin-success-bg); font-size: 12px; }
+.admin-finance-status { display: inline-flex; width: fit-content; padding: 5px 8px; border-radius: 3px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.admin-finance-status.good { color: var(--admin-success); background: var(--admin-success-bg); }
+.admin-finance-status.bad { color: var(--admin-danger); background: var(--admin-danger-bg); }
+.admin-finance-status.pending { color: var(--admin-warning); background: var(--admin-warning-bg); }
+.admin-refund-status { display: block; color: var(--admin-muted); font-size: 10px; white-space: nowrap; }
+.admin-refund-entry { display: grid; justify-items: start; gap: 4px; margin: 3px 0; }
+.admin-refund-entry button,.admin-table-action { border: 0; padding: 4px 0; color: var(--admin-action); background: transparent; font: inherit; font-size: 10px; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.admin-refund-entry button:disabled { color: var(--admin-muted); cursor: not-allowed; }
+.admin-refund-form { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(230px, 1.5fr) auto; align-items: end; gap: 12px; margin-bottom: 18px; padding: 14px 0; border-top: 1px solid var(--admin-line); border-bottom: 1px solid var(--admin-line); }
+.admin-refund-form h3 { grid-column: 1 / -1; margin: 0; color: var(--admin-ink); font-size: 13px; }
+.admin-refund-form label { display: grid; gap: 6px; color: var(--admin-muted); font-size: 11px; }
+.admin-refund-form input,.admin-refund-form textarea { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); color: var(--admin-ink); font: inherit; font-size: 12px; }
+.admin-refund-form textarea { min-height: 62px; resize: vertical; }
+.admin-refund-form > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.admin-refund-form > div button { min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-action); border-radius: 4px; background: var(--admin-action); color: #fff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.admin-refund-form > div button[type="button"] { background: #fff; color: var(--admin-action); }
+.admin-reconciliation-list { display: grid; }
+.admin-reconciliation-list article { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--admin-line); }
+.admin-reconciliation-list article > div { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.admin-reconciliation-list b { color: var(--admin-ink); font-size: 12px; }
+.admin-reconciliation-list small { color: var(--admin-muted); font-size: 10px; }
+.admin-reconciliation-icon { color: var(--admin-success); }
+.admin-finance-readonly { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--admin-muted); font-size: 11px; }
+@media (max-width: 760px) {
+  .admin-integration-grid { grid-template-columns: 1fr; }
+  .admin-channel-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-integration-item dl { grid-template-columns: 1fr 1fr; }
+  .admin-refund-form { grid-template-columns: 1fr; }
+}

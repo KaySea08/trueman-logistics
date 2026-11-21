@@ -12,7 +12,10 @@ ALTER TABLE "Payment" ALTER COLUMN "shipmentId" DROP NOT NULL;
 ALTER TABLE "Payment" ADD COLUMN "providerTransactionId" TEXT,
   ADD COLUMN "checkoutUrl" TEXT,
   ADD COLUMN "expiresAt" TIMESTAMP(3),
-  ADD COLUMN "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+  ADD COLUMN "updatedAt" TIMESTAMP(3);
+UPDATE "Payment" SET "updatedAt" = CURRENT_TIMESTAMP WHERE "updatedAt" IS NULL;
+ALTER TABLE "Payment" ALTER COLUMN "updatedAt" SET NOT NULL;
+DROP INDEX "Payment_shipmentId_status_idx";
 CREATE UNIQUE INDEX "Payment_providerTransactionId_key" ON "Payment"("providerTransactionId");
 CREATE INDEX "Payment_provider_status_createdAt_idx" ON "Payment"("provider", "status", "createdAt");
 CREATE INDEX "Payment_shipmentId_status_createdAt_idx" ON "Payment"("shipmentId", "status", "createdAt");
@@ -77,7 +80,7 @@ CREATE TABLE "Refund" (
   "approvedAt" TIMESTAMP(3),
   "processedAt" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "Refund_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "Refund_idempotencyKey_key" ON "Refund"("idempotencyKey");
