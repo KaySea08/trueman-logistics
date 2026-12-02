@@ -93,7 +93,7 @@ export default function AdminFinance({ canManage }: { canManage: boolean }) {
   return <div className="admin-finance-workspace">
     <div className="admin-panel admin-finance-overview">
       <div className="admin-panel-heading">
-        <div><h2>Payment integrations</h2><p>Configuration status from the running API. Secret values are never displayed.</p></div>
+        <div><h2>Payment integrations</h2><p>Live provider connection status. Secret values are never shown.</p></div>
         <button className="admin-refresh" type="button" disabled={busy} onClick={() => void load()}><RefreshCw size={15} className={busy ? "spin" : ""} /> Refresh</button>
       </div>
       {error && <p className="admin-banner-error" role="alert"><AlertTriangle size={16} />{error}</p>}

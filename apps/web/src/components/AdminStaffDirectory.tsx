@@ -115,6 +115,28 @@ export default function AdminStaffDirectory({
     }
   }
 
+  async function deleteStaff(person: StaffEntry) {
+    if (
+      !window.confirm(
+        `Permanently delete ${person.fullName}? This cannot be undone. Accounts with shipment, finance or audit history cannot be deleted; deactivate them instead.`,
+      )
+    )
+      return;
+    setBusyStaffId(person.id);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/admin/staff/${encodeURIComponent(person.id)}`, { method: "DELETE" });
+      setNotice(`${person.fullName} was deleted.`);
+      if (profile?.id === person.id) setProfile(null);
+      setRefresh((value) => value + 1);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not delete staff account.");
+    } finally {
+      setBusyStaffId(null);
+    }
+  }
+
   async function resendInvitation(person: StaffEntry) {
     setBusyStaffId(person.id);
     setError("");
@@ -584,6 +606,14 @@ export default function AdminStaffDirectory({
                               Reactivate
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="admin-danger"
+                            disabled={busyStaffId !== null}
+                            onClick={() => void deleteStaff(person)}
+                          >
+                            Delete
+                          </button>
                         </div>
                       )}
                     </td>

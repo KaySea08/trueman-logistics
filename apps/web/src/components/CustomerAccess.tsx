@@ -18,7 +18,7 @@ type Mode =
 export default function LoginDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useModalFocus<HTMLElement>(onClose);
   const navigate = useNavigate();
-  const { login, verifyMfa, setupMfa, enableMfa, consumeReturnTo } = useAuth();
+  const { login, verifyMfa, setupMfa, enableMfa, consumeReturnTo, returnTo } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -185,7 +185,11 @@ export default function LoginDialog({ onClose }: { onClose: () => void }) {
           <Brand href="/" />
         </div>
         <h2 id="access-title">{title[mode]}</h2>
-        <p>Secure access to your Trueman Logistics account.</p>
+        <p>
+          {returnTo === "/dashboard?intent=quote"
+            ? "Sign in or create a customer account to request a shipping quote. After sign-in, you can continue your request."
+            : "Secure access to your Trueman Logistics account."}
+        </p>
         {mode === "confirm" ? (
           <div className="customer-access-confirmation" role="status">
             <CircleCheck size={23} />

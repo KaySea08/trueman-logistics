@@ -14,10 +14,8 @@ import {
   ChevronDown,
   CircleCheck,
   Mail,
-  PackageCheck,
   PackageSearch,
   Plane,
-  Route,
   Phone,
   MessageCircle,
   UserRound,
@@ -175,16 +173,15 @@ function Header({
                 </a>
               );
             })}
+            <a
+              href="/admin"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+            >
+              Staff portal
+            </a>
           </nav>
-          <a
-            className="nav-admin"
-            href="/admin"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Admin dashboard"
-          >
-            Admin
-          </a>
           <a
             className="btn btn-outline nav-account"
             href={accountHref}
@@ -226,9 +223,6 @@ function Hero({ onQuote }: { onQuote: () => void }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65 }}
         >
-          <span className="china-eyebrow">
-            <span /> INTERNATIONAL LOGISTICS · CHINA ORIGIN
-          </span>
           <h1>
             <em>China</em> to the
             <br />
@@ -243,81 +237,21 @@ function Hero({ onQuote }: { onQuote: () => void }) {
             <button onClick={onQuote} className="btn btn-primary">
               Request a quote <ArrowRight size={16} />
             </button>
-            <a href="#tracking" className="btn china-btn-glass">
+            <a href="#tracking" className="btn china-btn-secondary">
               Track shipment <PackageSearch size={16} />
             </a>
           </div>
-          <div className="china-hero-assurance">
-            <span>
-              <ShieldCheck size={15} /> Shipment visibility
-            </span>
-            <span>
-              <Globe2 size={15} /> Global destinations
-            </span>
-          </div>
         </motion.div>
-        <motion.div
-          className="china-origin-chip"
-          animate={reduced ? undefined : { y: [0, -7, 0] }}
-          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <span>
-            <MapPin size={18} />
-          </span>
-          <div>
-            <b>Shipping from China</b>
-            <small>International destinations</small>
-          </div>
-        </motion.div>
-      </div>
-      <div className="container china-hero-bottom">
-        <div className="china-hero-bottom-card">
-          <div className="china-bottom-item">
-            <span className="china-bottom-icon">
-              <PackageCheck size={22} />
-            </span>
-            <div>
-              <b>Request a shipment quote</b>
-              <small>Start with your cargo details</small>
-            </div>
-            <button onClick={onQuote} aria-label="Request a quote">
-              <ArrowUpRight size={19} />
-            </button>
-          </div>
-          <div className="china-bottom-item">
-            <span className="china-bottom-icon china-bottom-icon-dark">
-              <Route size={22} />
-            </span>
-            <div>
-              <b>Track your shipment</b>
-              <small>View recorded shipment progress</small>
-            </div>
-            <a href="#tracking" aria-label="Track shipment">
-              <ArrowUpRight size={19} />
-            </a>
-          </div>
-          <div className="china-bottom-support">
-            <Headphones size={23} />
-            <div>
-              <b>Need assistance?</b>
-              <a href={phoneHref ?? "mailto:info@truemanlogistics.com"}>
-                {phoneHref ? "Call our team" : "Email our team"}
-              </a>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
 }
 
 function SectionHeading({
-  kicker,
   title,
   accent,
   description,
 }: {
-  kicker: string;
   title: string;
   accent?: string;
   description: string;
@@ -325,7 +259,6 @@ function SectionHeading({
   return (
     <div className="china-section-heading">
       <div>
-        <span className="section-kicker">{kicker}</span>
         <h2>
           {title} {accent && <em>{accent}</em>}
         </h2>
@@ -340,7 +273,6 @@ function Services({ onInquiry }: { onInquiry: (service: string) => void }) {
     <section className="china-section china-services" id="services">
       <div className="container">
         <SectionHeading
-          kicker="SHIPPING SERVICES"
           title="The right route for"
           accent="every shipment."
           description="Choose the option that fits your cargo, urgency and destination. Final route availability and service conditions are confirmed when your shipment is quoted."
@@ -355,8 +287,7 @@ function Services({ onInquiry }: { onInquiry: (service: string) => void }) {
             show: { transition: { staggerChildren: 0.08 } },
           }}
         >
-          {services.map((service, index) => {
-            const Icon = service.icon;
+          {services.map((service) => {
             return (
               <motion.article
                 className="china-service-card"
@@ -366,12 +297,6 @@ function Services({ onInquiry }: { onInquiry: (service: string) => void }) {
                   show: { opacity: 1, y: 0, transition: { duration: 0.45 } },
                 }}
               >
-                <div className="china-service-card-top">
-                  <span>
-                    <Icon size={24} />
-                  </span>
-                  <small>0{index + 1}</small>
-                </div>
                 <h3>{service.title}</h3>
                 <p>{service.description}</p>
                 <p className="china-service-detail">{service.detail}</p>
@@ -404,12 +329,17 @@ function Services({ onInquiry }: { onInquiry: (service: string) => void }) {
   );
 }
 
-function TrackingSection() {
+function TrackingSection({
+  signedIn,
+  onSignIn,
+}: {
+  signedIn: boolean;
+  onSignIn: () => void;
+}) {
   return (
     <section className="china-tracking-section" id="tracking">
       <div className="container china-tracking-layout">
         <div className="china-tracking-copy">
-          <span className="section-kicker">SHIPMENT VISIBILITY</span>
           <h2>
             Know where your
             <br />
@@ -418,6 +348,16 @@ function TrackingSection() {
           <p>
             Enter the tracking reference issued for your shipment to check its
             latest recorded progress.
+          </p>
+          <p className="china-tracking-recovery">
+            Looking for a shipment?{" "}
+            {signedIn ? (
+              <a href="/dashboard#active-shipments">View your shipments</a>
+            ) : (
+              <button type="button" onClick={onSignIn}>
+                Sign in to view your shipments
+              </button>
+            )}.
           </p>
           <div className="china-tracking-points">
             <span>
@@ -497,7 +437,6 @@ function Destinations() {
     <section className="china-destinations" id="destinations">
       <div className="container china-destinations-layout">
         <div className="china-destinations-copy">
-          <span className="section-kicker">CHINA ORIGIN · GLOBAL REACH</span>
           <h2>
             One origin.
             <br />
@@ -598,7 +537,6 @@ function About({ onInquiry }: { onInquiry: (service: string) => void }) {
     <section className="china-section china-about" id="about">
       <div className="container china-about-layout">
         <div className="china-about-copy">
-          <span className="section-kicker">ABOUT TRUEMAN LOGISTICS</span>
           <h2>
             Connecting China
             <br />
@@ -624,12 +562,8 @@ function About({ onInquiry }: { onInquiry: (service: string) => void }) {
         </div>
         <div className="china-about-grid">
           {benefits.map((benefit) => {
-            const Icon = benefit.icon;
             return (
               <article className="china-about-item" key={benefit.title}>
-                <span>
-                  <Icon size={22} />
-                </span>
                 <div>
                   <b>{benefit.title}</b>
                   <p>{benefit.text}</p>
@@ -682,7 +616,6 @@ function Footer({ onInquiry }: { onInquiry: (service: string) => void }) {
             </span>
           </div>
           <div className="china-footer-cta">
-            <span>READY TO SHIP?</span>
             <h3>
               Let's move your
               <br />
@@ -795,7 +728,7 @@ export default function App() {
   if (location.pathname === "/dashboard") {
     if (loading) {
       return (
-        <main className="customer-dashboard-gate" aria-live="polite">
+        <main className="customer-surface customer-dashboard-gate" aria-live="polite">
           <div className="customer-dashboard-gate-content">
             <span className="customer-dashboard-spinner" />
             <p>Checking your secure session…</p>
@@ -805,7 +738,7 @@ export default function App() {
     }
     if (!user) {
       return (
-        <main className="customer-dashboard-gate">
+        <main className="customer-surface customer-dashboard-gate">
           <div className="customer-dashboard-gate-content">
             <h1>Sign in to your account</h1>
             <p>Your shipments and quotations are available after sign-in.</p>
@@ -827,6 +760,7 @@ export default function App() {
 
     return (
       <Suspense fallback={<RouteLoading />}>
+        <div className="customer-surface">
         <CustomerDashboard onOpenQuote={openQuote} />
         {quoteOpen && (
           <ShipmentQuote
@@ -834,12 +768,13 @@ export default function App() {
             onLogin={() => openLogin("/dashboard?intent=quote")}
           />
         )}
+        </div>
       </Suspense>
     );
   }
 
   return (
-    <>
+    <div className="customer-surface public-site">
       <Header
         accountHref={
           user?.roles.includes("CUSTOMER") ? "/dashboard" : "/customer/login"
@@ -849,7 +784,10 @@ export default function App() {
       <main>
         <Hero onQuote={requestQuote} />
         <Services onInquiry={setInquiryService} />
-        <TrackingSection />
+        <TrackingSection
+          signedIn={Boolean(user?.roles.includes("CUSTOMER"))}
+          onSignIn={() => openLogin("/dashboard#active-shipments")}
+        />
         <Destinations />
         <About onInquiry={setInquiryService} />
       </main>
@@ -888,6 +826,6 @@ export default function App() {
           <Headphones size={19} />
         </button>
       </div>
-    </>
+    </div>
   );
 }

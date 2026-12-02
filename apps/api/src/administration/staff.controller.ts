@@ -86,6 +86,14 @@ export class StaffController {
     return this.staff.removeRole(auth.user.id, id, roleId);
   }
 
+  @Delete(":id")
+  @Header("Cache-Control", "no-store, private")
+  remove(@Req() req: Request, @Param("id") id: string) {
+    const auth = (req as Request & { auth?: { user: { id: string; roles: string[] }; permissions: string[] } }).auth;
+    if (!auth?.permissions.includes("staff:manage") || !auth.user.roles.includes("SUPER_ADMINISTRATOR")) throw new ForbiddenException("Only a super administrator can delete staff accounts.");
+    return this.staff.remove(auth.user.id, id);
+  }
+
   @Post()
   @Header("Cache-Control", "no-store, private")
   create(@Req() req: Request, @Body() input: CreateStaffDto) {

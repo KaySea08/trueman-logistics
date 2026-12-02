@@ -138,15 +138,16 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     await this.throttle(`register:email:${email}`, 4, 3600);
     await this.throttle(`register:ip:${digest(ip)}`, 10, 3600);
-    if (await this.prisma.user.findUnique({ where: { email } }))
-      throw new ConflictException("An account with this email already exists.");
+    const generic = {
+      message:
+        "If this email can be registered, a six-digit verification code has been sent.",
+    };
     if (
-      input.phone &&
-      (await this.prisma.user.findUnique({ where: { phone: input.phone } }))
+      (await this.prisma.user.findUnique({ where: { email } })) ||
+      (input.phone &&
+        (await this.prisma.user.findUnique({ where: { phone: input.phone } })))
     )
-      throw new ConflictException(
-        "This phone number is already associated with an account.",
-      );
+      return generic;
     const passwordHash = await argon2.hash(input.password, {
       type: argon2.argon2id,
       memoryCost: 19456,
@@ -167,6 +168,11 @@ export class AuthService {
         select: { id: true, email: true },
       });
     } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      )
+        return generic;
       this.handleUniqueConstraint(error);
     }
     try {
@@ -188,10 +194,7 @@ export class AuthService {
       targetId: user.id,
       outcome: "SUCCESS",
     });
-    return {
-      message:
-        "Account created. Check your email for the six-digit verification code.",
-    };
+    return generic;
   }
 
   async verifyEmail(emailInput: string, code: string) {
@@ -613,6 +616,12 @@ export class AuthService {
       session.user.status !== "ACTIVE"
     )
       return null;
+    // lastActivityAt is refreshed at most every 5 minutes, so the idle window must be well above that.
+    const idleMinutes = Math.max(15, Number(process.env.SESSION_IDLE_MINUTES) || 60);
+    if (Date.now() - session.lastActivityAt.getTime() > idleMinutes * 60_000) {
+      await this.prisma.session.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      return null;
+    }
     const activityKey = `session-activity:${session.id}`;
     if (await this.redis.set(activityKey, "1", "EX", 300, "NX"))
       await this.prisma.session.updateMany({ where: { id: session.id, revokedAt: null }, data: { lastActivityAt: new Date() } });
@@ -756,6 +765,7 @@ export class AuthService {
       where: { email: emailInput.trim().toLowerCase() },
     });
     if (!user) throw new BadRequestException("Invalid or expired reset code.");
+    await this.throttle(`reset-confirm:${user.id}`, 10, 900);
     const challenge = await this.prisma.verificationChallenge.findFirst({
       where: {
         subjectId: user.id,
@@ -766,25 +776,25 @@ export class AuthService {
       },
       orderBy: { createdAt: "desc" },
     });
+    if (!challenge) throw new BadRequestException("Invalid or expired reset code.");
+    // Claim an attempt atomically so concurrent guesses cannot exceed the limit.
+    const claimed = await this.prisma.verificationChallenge.updateMany({
+      where: { id: challenge.id, consumedAt: null, attempts: { lt: 5 } },
+      data: { attempts: { increment: 1 } },
+    });
     if (
-      !challenge ||
+      claimed.count !== 1 ||
       !this.digestMatches(
         code,
         challenge.id,
         Buffer.from(challenge.codeDigest, "hex"),
       )
-    ) {
-      if (challenge)
-        await this.prisma.verificationChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: { increment: 1 } },
-        });
+    )
       throw new BadRequestException("Invalid or expired reset code.");
-    }
     await this.prisma.$transaction([
       this.prisma.verificationChallenge.update({
         where: { id: challenge.id },
-        data: { consumedAt: new Date(), attempts: { increment: 1 } },
+        data: { consumedAt: new Date() },
       }),
       this.prisma.user.update({
         where: { id: user.id },

@@ -117,9 +117,6 @@ export default function ShipmentQuote({
       >
         <header>
           <div>
-            <span className="section-kicker">
-              CHINA ORIGIN · WORLDWIDE DELIVERY
-            </span>
             <h2 id="shipment-quote-title">
               {step === "request"
                 ? "Request a shipping quote"
@@ -284,14 +281,17 @@ export default function ShipmentQuote({
                   onChange={(e) => setHeight(e.target.value)}
                 />
               </label>
-              <label className="shipment-quote-full">
-                Special handling instructions (optional)
-                <textarea
-                  rows={2}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                />
-              </label>
+              <details className="shipment-quote-full shipment-quote-optional">
+                <summary>Special handling instructions (optional)</summary>
+                <label>
+                  Special handling instructions
+                  <textarea
+                    rows={2}
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                  />
+                </label>
+              </details>
             </div>
             <p className="shipment-quote-hint">
               Our team will review these details, calculate your quotation, and

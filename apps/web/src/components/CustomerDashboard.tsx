@@ -22,6 +22,24 @@ import { useModalFocus } from "../hooks/useModalFocus";
 
 const API_ERROR_TEXT = "We couldn't load this information. Please try again.";
 
+type DashboardPage = "shipments" | "quotes" | "payments" | "updates";
+const dashboardPages: {
+  id: DashboardPage;
+  anchor: string;
+  label: string;
+  title: string;
+  summary: string;
+}[] = [
+  { id: "shipments", anchor: "active-shipments", label: "Shipments", title: "Shipments", summary: "Tracking and movement for shipments linked to your account." },
+  { id: "quotes", anchor: "outstanding-quotes", label: "Quotes", title: "Quotes", summary: "Quotation requests and quotes awaiting your decision." },
+  { id: "payments", anchor: "payment-history", label: "Payments", title: "Payments", summary: "Approved shipment balances and payment activity." },
+  { id: "updates", anchor: "notification-inbox", label: "Updates", title: "Updates", summary: "Payment and shipment notices, and your notification preferences." },
+];
+
+function pageFromHash(hash: string): DashboardPage {
+  return dashboardPages.find((item) => `#${item.anchor}` === hash)?.id ?? "shipments";
+}
+
 type Address = {
   kind: string;
   city: string;
@@ -238,7 +256,15 @@ export default function CustomerDashboard({
   });
   const [paymentError, setPaymentError] = useState("");
   const [preferenceError, setPreferenceError] = useState("");
+  const [preferenceSaved, setPreferenceSaved] = useState(false);
+  const [preferenceBusy, setPreferenceBusy] = useState(false);
   const [startingPayment, setStartingPayment] = useState<string | null>(null);
+
+  const [page, setPage] = useState<DashboardPage>(pageFromHash(location.hash));
+
+  useEffect(() => {
+    setPage(pageFromHash(location.hash));
+  }, [location.hash]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -384,6 +410,8 @@ export default function CustomerDashboard({
 
   async function updateNotificationPreference(key: "emailEnabled" | "whatsappEnabled" | "inAppEnabled" | "shipmentUpdates" | "paymentUpdates", value: boolean) {
     setPreferenceError("");
+    setPreferenceSaved(false);
+    setPreferenceBusy(true);
     try {
       if (key === "whatsappEnabled") {
         await apiRequest("/notifications/whatsapp-consent", { method: "POST", body: JSON.stringify({ enabled: value }) });
@@ -391,8 +419,11 @@ export default function CustomerDashboard({
         await apiRequest("/notifications/preferences", { method: "PATCH", body: JSON.stringify({ [key]: value }) });
       }
       await preferencesQuery.refetch();
+      setPreferenceSaved(true);
     } catch (error) {
       setPreferenceError(error instanceof Error ? error.message : "We couldn't save these notification preferences.");
+    } finally {
+      setPreferenceBusy(false);
     }
   }
 
@@ -416,13 +447,17 @@ export default function CustomerDashboard({
         <div className="customer-dashboard-header-inner">
           <Brand href="/" />
           <nav aria-label="Customer account navigation">
-            <a className="active" href="#dashboard-top">
-              Overview
-            </a>
-            <a href="#active-shipments">Shipments</a>
-            <a href="#outstanding-quotes">Quotes</a>
-            <a href="#payment-history">Payments</a>
-            <a href="#notification-inbox">Updates</a>
+            {dashboardPages.map((item) => (
+              <a
+                key={item.id}
+                className={page === item.id ? "active" : ""}
+                href={`#${item.anchor}`}
+                aria-current={page === item.id ? "page" : undefined}
+                onClick={() => setPage(item.id)}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
           <div className="customer-dashboard-user">
             <span>
@@ -438,8 +473,8 @@ export default function CustomerDashboard({
       <main className="customer-dashboard-main" id="dashboard-top">
         <div className="customer-dashboard-actions">
           <div>
-            <h1>Account overview</h1>
-            <p>Shipments and quotations linked to your account.</p>
+            <h1>{dashboardPages.find((item) => item.id === page)?.title}</h1>
+            <p>{dashboardPages.find((item) => item.id === page)?.summary}</p>
           </div>
           <button
             type="button"
@@ -454,6 +489,7 @@ export default function CustomerDashboard({
           <section
             className="customer-data-section"
             id="active-shipments"
+            hidden={page !== "shipments"}
             aria-labelledby="shipments-title"
           >
             <div className="customer-section-heading">
@@ -754,6 +790,7 @@ export default function CustomerDashboard({
           <section
             className="customer-data-section"
             id="outstanding-quotes"
+            hidden={page !== "quotes"}
             aria-labelledby="quotes-title"
           >
             <div className="customer-section-heading">
@@ -938,7 +975,7 @@ export default function CustomerDashboard({
           </section>
         </div>
 
-        <section className="customer-finance-section" id="payment-history" aria-labelledby="payment-history-title">
+        <section className="customer-finance-section" id="payment-history" hidden={page !== "payments"} aria-labelledby="payment-history-title">
           <div className="customer-section-heading">
             <div className="customer-section-icon"><CreditCard size={19} /></div>
             <div><h2 id="payment-history-title">Payments</h2><p>Approved shipment balances and recent payment activity</p></div>
@@ -976,7 +1013,7 @@ export default function CustomerDashboard({
           </div>
         </section>
 
-        <section className="customer-finance-section customer-notification-section" id="notification-inbox" aria-labelledby="notification-title">
+        <section className="customer-finance-section customer-notification-section" id="notification-inbox" hidden={page !== "updates"} aria-labelledby="notification-title">
           <div className="customer-section-heading">
             <div className="customer-section-icon"><Bell size={19} /></div>
             <div><h2 id="notification-title">Account updates</h2><p>Payment and shipment notices</p></div>
@@ -992,13 +1029,16 @@ export default function CustomerDashboard({
           <div className="customer-notification-preferences">
             <h3>Delivery preferences</h3>
             {preferenceError && <p className="customer-dashboard-error" role="alert">{preferenceError}</p>}
-            {preferencesQuery.data && <div className="customer-preference-controls">
+            {preferenceSaved && <p className="customer-preference-success" role="status">Notification preferences saved.</p>}
+            {preferencesQuery.isLoading && <p className="customer-subtext" role="status">Loading delivery preferences…</p>}
+            {preferencesQuery.isError && <p className="customer-dashboard-error" role="alert">Delivery preferences could not load. <button type="button" onClick={() => void preferencesQuery.refetch()}>Retry</button></p>}
+            {preferencesQuery.data && <fieldset className="customer-preference-controls" disabled={preferenceBusy} aria-label="Delivery preferences">
               <label><input type="checkbox" checked={preferencesQuery.data.emailEnabled} onChange={(event) => void updateNotificationPreference("emailEnabled", event.target.checked)} /> Email updates</label>
               <label><input type="checkbox" checked={preferencesQuery.data.inAppEnabled} onChange={(event) => void updateNotificationPreference("inAppEnabled", event.target.checked)} /> In-app inbox</label>
               <label><input type="checkbox" checked={preferencesQuery.data.shipmentUpdates} onChange={(event) => void updateNotificationPreference("shipmentUpdates", event.target.checked)} /> Shipment updates</label>
               <label><input type="checkbox" checked={preferencesQuery.data.paymentUpdates} onChange={(event) => void updateNotificationPreference("paymentUpdates", event.target.checked)} /> Payment updates</label>
               <label><input type="checkbox" checked={preferencesQuery.data.whatsappEnabled} onChange={(event) => void updateNotificationPreference("whatsappEnabled", event.target.checked)} /> WhatsApp updates <small>Requires a verified number and opt-in.</small></label>
-            </div>}
+            </fieldset>}
           </div>
         </section>
       </main>
@@ -1028,7 +1068,6 @@ export default function CustomerDashboard({
             >
               <X size={19} />
             </button>
-            <span className="section-kicker">QUOTE REVIEW</span>
             <h2 id="quote-review-title">
               {acceptance ? "Quote accepted" : "Review quotation"}
             </h2>

@@ -3702,9 +3702,12 @@ main > section:not(.china-hero) p,
 }
 .customer-dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 20px;
+}
+.customer-dashboard [hidden] {
+  display: none !important;
 }
 .customer-data-section {
   min-width: 0;
@@ -4323,4 +4326,240 @@ main > section:not(.china-hero) p,
     animation: none;
     border-color: #c90816;
   }
+}
+
+/* Public and customer surfaces deliberately do not share tokens with admin. */
+body:has(.customer-surface) {
+  font-family: "IBM Plex Sans", "DM Sans", sans-serif;
+}
+.customer-surface {
+  --surface-ink: #172432;
+  --surface-muted: #526170;
+  --surface-paper: #f3f2ef;
+  --surface-white: #fff;
+  --surface-line: #d9dedf;
+  --surface-action: #c90816;
+  --type-display: "Barlow", "Manrope", sans-serif;
+  --type-body: "IBM Plex Sans", "DM Sans", sans-serif;
+  --type-data: "IBM Plex Mono", monospace;
+  --space-section: 5.5rem;
+  color: var(--surface-ink);
+  font-family: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+.customer-surface button,
+.customer-surface input,
+.customer-surface select,
+.customer-surface textarea {
+  font-family: var(--type-body);
+  font-size: max(14px, 1em) !important;
+}
+.public-site .tracking-form input {
+  font-family: var(--type-data);
+  font-weight: 400;
+}
+.public-site main > section:not(.china-hero) p,
+.public-site .china-footer p { font-family: var(--type-body); }
+.customer-surface input::placeholder,
+.customer-surface textarea::placeholder {
+  color: #64707b;
+  font-weight: 400;
+  opacity: 1;
+}
+.public-site .china-hero {
+  min-height: 0;
+  padding: 0;
+  background: #152431;
+}
+.public-site .china-hero-shade {
+  background: linear-gradient(90deg, rgba(12, 27, 38, .96), rgba(12, 27, 38, .78) 44%, rgba(12, 27, 38, .2));
+}
+.public-site .china-hero-inner {
+  min-height: min(590px, calc(100vh - 108px));
+  justify-content: flex-start;
+  text-align: left;
+}
+.public-site .china-hero-copy {
+  width: min(620px, 100%);
+  align-items: flex-start;
+  text-align: left;
+  padding: 5rem 0;
+}
+.public-site .china-hero h1 {
+  font: 700 clamp(3.5rem, 6vw, 5.8rem)/.97 var(--type-display);
+  letter-spacing: -.035em;
+  margin: 0 0 1.25rem;
+}
+.public-site .china-hero h1 em { color: #fff; }
+.public-site .china-hero-copy h2 {
+  font: 600 clamp(1.25rem, 2vw, 1.65rem)/1.2 var(--type-display);
+  letter-spacing: -.02em;
+}
+.public-site .china-hero-copy > p { max-width: 34rem; font-size: 1rem; }
+.public-site .china-hero-actions { justify-content: flex-start; }
+.public-site .china-btn-secondary {
+  color: #fff;
+  border: 1px solid #fff;
+  background: transparent;
+}
+.public-site .china-btn-secondary:hover { color: var(--surface-ink); background: #fff; }
+.public-site .china-section,
+.public-site .china-tracking-section,
+.public-site .china-destinations { padding-block: var(--space-section); }
+.public-site .china-section-heading h2,
+.public-site .china-tracking-copy h2,
+.public-site .china-destinations-copy h2,
+.public-site .china-about-copy h2 {
+  font-family: var(--type-display);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  margin-top: 0;
+}
+.public-site .china-section-heading > p,
+.public-site .china-tracking-copy > p,
+.public-site .china-destinations-copy > p,
+.public-site .china-about-copy > p { color: var(--surface-muted); font-size: .95rem; line-height: 1.7; }
+.public-site .china-services { background: var(--surface-paper); }
+.public-site .china-service-grid { gap: 0; border-top: 1px solid #aeb8bb; }
+.public-site .china-service-card {
+  min-height: 0;
+  padding: 1.6rem 1.5rem 1.6rem 0;
+  margin-right: 1.5rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #aeb8bb;
+  border-radius: 0;
+  box-shadow: none;
+}
+.public-site .china-service-card:hover { transform: none; box-shadow: none; }
+.public-site .china-service-card h3 {
+  margin: 0 0 .75rem;
+  font: 700 1.4rem/1.2 var(--type-display);
+}
+.public-site .china-service-card p { color: var(--surface-muted); font-size: .875rem; max-width: 34ch; }
+.public-site .china-service-card .china-service-detail { margin-top: .75rem; }
+.public-site .china-tracking-card { border-radius: 4px; box-shadow: none; border-color: var(--surface-line); }
+.public-site .china-tracking-recovery a,
+.public-site .china-tracking-recovery button {
+  color: #a80712;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.public-site .china-tracking-recovery button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.public-site .china-about-grid { grid-template-columns: 1fr; gap: 0; }
+.public-site .china-about-item {
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--surface-line);
+  min-height: 0;
+  padding: 1rem 0;
+}
+.public-site .china-about-item b { font-size: 1rem; }
+.public-site .china-about-item p { color: var(--surface-muted); font-size: .875rem; }
+.public-site .china-footer h3,
+.public-site .china-tracking-card-head b { font-family: var(--type-display); }
+.customer-surface .customer-dashboard { background: var(--surface-paper); font-family: var(--type-body); }
+.customer-surface .customer-dashboard-actions h1,
+.customer-surface .customer-section-heading h2,
+.customer-surface .access-panel h2,
+.customer-surface .shipment-quote-modal h2 {
+  font-family: var(--type-display);
+  letter-spacing: -.02em;
+}
+.customer-surface .customer-data-section,
+.customer-surface .customer-finance-section { border-color: var(--surface-line); }
+.customer-surface .customer-section-heading h2 { font-size: 1.125rem; }
+.customer-surface .customer-section-heading p,
+.customer-surface .customer-preference-controls label,
+.customer-surface .customer-finance-section p { font-size: .875rem; }
+.customer-surface .customer-reference,
+.customer-surface .customer-money,
+.customer-surface .shipment-tracking-token { font-family: var(--type-data); font-variant-numeric: tabular-nums; }
+.customer-surface .customer-preference-controls { border: 0; padding: 0; margin: 0; }
+.customer-surface .customer-preference-controls:disabled { opacity: .65; }
+.customer-surface .customer-preference-success { color: #12643d; font-size: .875rem; }
+.customer-surface .shipment-quote-optional summary { cursor: pointer; color: #a80712; font-weight: 600; }
+.customer-surface .shipment-quote-optional label { margin-top: .75rem; }
+@media (max-width: 760px) {
+  .customer-surface { --space-section: 4rem; }
+  .public-site .china-hero-inner { min-height: 500px; }
+  .public-site .china-hero-copy { padding: 4rem 0; }
+  .public-site .china-hero h1 { font-size: clamp(3.3rem, 12vw, 4.5rem); }
+  .public-site .china-service-grid { grid-template-columns: 1fr; }
+  .public-site .china-service-card { margin-right: 0; padding-right: 0; }
+}
+@media (min-width: 761px) and (max-height: 600px) {
+  .public-site .china-hero-copy { padding: 2rem 0; }
+  .public-site .china-hero h1 { font-size: 4rem; }
+  .public-site .china-hero-actions { margin-top: 1rem; }
+}
+
+/* Customer portal readability: legible sizes, display face for navigation and headings, mono for data. */
+.customer-surface .customer-dashboard-header nav a {
+  font-family: var(--type-display);
+  font-size: .9375rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.customer-surface .customer-dashboard-user { font-family: var(--type-body); font-size: .875rem; }
+.customer-surface .customer-dashboard-actions h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 600; line-height: 1.1; }
+.customer-surface .customer-dashboard-actions p { font-size: .9375rem; }
+.customer-surface .customer-data-table th {
+  font-family: var(--type-display);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+.customer-surface .customer-data-table td { font-size: .875rem; line-height: 1.45; }
+.customer-surface .customer-reference,
+.customer-surface .customer-money,
+.customer-surface .customer-date { font-family: var(--type-data); font-size: .8125rem !important; font-weight: 500; }
+.customer-surface .customer-subtext { font-size: .8125rem; }
+.customer-surface .customer-status { font-family: var(--type-display); font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; }
+.customer-surface .customer-row-action { font-size: .875rem; font-weight: 600; min-height: 36px; }
+.customer-surface .customer-section-count { font-family: var(--type-data); font-size: .875rem; }
+
+.customer-surface .customer-data-error button,
+.customer-surface .customer-empty-state button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 1.125rem;
+  border: 1px solid var(--surface-action);
+  border-radius: 2px;
+  background: var(--surface-white);
+  color: #a80712;
+  font-family: var(--type-display);
+  font-size: .9375rem !important;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background-color .16s ease-out, color .16s ease-out;
+}
+.customer-surface .customer-data-error button:hover,
+.customer-surface .customer-empty-state button:hover {
+  background: var(--surface-action);
+  color: #fff;
+}
+.customer-surface .customer-data-error button:focus-visible,
+.customer-surface .customer-empty-state button:focus-visible {
+  outline: 3px solid #172432;
+  outline-offset: 2px;
+}
+.customer-surface .customer-data-error button:active,
+.customer-surface .customer-empty-state button:active { background: #a80712; color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .customer-surface .customer-data-error button,
+  .customer-surface .customer-empty-state button { transition: none; }
 }

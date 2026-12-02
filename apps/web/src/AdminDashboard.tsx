@@ -238,6 +238,21 @@ export default function AdminDashboard() {
   const canReadAudit = !mustChangePassword && permissions.includes("audit:read");
   const canAccessFinance = !mustChangePassword && permissions.includes("finance:read");
 
+  const isSuperAdmin = roles.includes("SUPER_ADMINISTRATOR");
+  const accessAreas = [
+    canAccessOperations && "Shipment operations",
+    canAccessQuotes && "Quote requests",
+    canAccessFinance && "Payments & integrations",
+    canManageStaff && "Staff directory",
+    canManageDepartments && "Departments & system configuration",
+    canManageRoles && "Roles & permissions",
+    canManageSessions && "Sessions & devices",
+    canReadAudit && "Audit history",
+  ].filter((area): area is string => Boolean(area));
+  const roleLabels = roles
+    .filter((role) => role !== "CUSTOMER")
+    .map((role) => role.toLowerCase().replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
+
   const navigationGroup =
     tab === "shipments" || tab === "activity" || tab === "assignments"
       ? "operations"
@@ -274,7 +289,7 @@ export default function AdminDashboard() {
               ...(canManageSessions ? [{ value: "sessions" as const, label: "Sessions & devices" }] : []),
               ...(canReadAudit ? [{ value: "audit" as const, label: "Audit history" }] : []),
               ...(canManageDepartments ? [{ value: "configuration" as const, label: "System configuration" }] : []),
-              { value: "account", label: "Account security" },
+              { value: "account", label: "Change password" },
             ]
           : navigationGroup === "finance"
             ? [{ value: "finance", label: "Payments & integrations" }]
@@ -865,10 +880,15 @@ export default function AdminDashboard() {
             </button>
           )}
           <button className={navigationGroup === "security" ? "active" : ""} aria-current={navigationGroup === "security" ? "page" : undefined} onClick={() => openNavigationGroup("security")}>
-            <LockKeyhole size={17} /> Security &amp; settings
+            <LockKeyhole size={17} /> {isSuperAdmin ? "Security & settings" : "My account"}
           </button>
         </nav>
         <div className="admin-side-bottom">
+          {roleLabels.length > 0 && (
+            <div className="admin-secure-state">
+              <span /> {roleLabels.join(", ")}
+            </div>
+          )}
           <div className="admin-secure-state">
             <span /> Secure session active
           </div>
@@ -1162,17 +1182,38 @@ export default function AdminDashboard() {
         ) : tab === "finance" ? (
           <AdminFinance canManage={permissions.includes("finance:manage")} />
         ) : tab === "account" ? (
-          <AdminAccountSecurity
-            required={mustChangePassword}
-            onChanged={() => {
-              setPermissions([]);
-              setRoles([]);
-              setMustChangePassword(false);
-              setPassword("");
-              setLoginNotice("Password changed. Sign in again.");
-              setMode("login");
-            }}
-          />
+          <>
+            {!isSuperAdmin && !mustChangePassword && (
+              <section className="admin-panel">
+                <div className="admin-panel-heading">
+                  <div>
+                    <h2>Your access</h2>
+                    <p>
+                      Role: {roleLabels.join(", ") || "None assigned"}. You can only use the areas below; ask a super administrator if you need more.
+                    </p>
+                  </div>
+                </div>
+                <ul>
+                  {accessAreas.length > 0 ? (
+                    accessAreas.map((area) => <li key={area}>{area}</li>)
+                  ) : (
+                    <li>No workspace areas are assigned to your role yet.</li>
+                  )}
+                </ul>
+              </section>
+            )}
+            <AdminAccountSecurity
+              required={mustChangePassword}
+              onChanged={() => {
+                setPermissions([]);
+                setRoles([]);
+                setMustChangePassword(false);
+                setPassword("");
+                setLoginNotice("Password changed. Sign in again.");
+                setMode("login");
+              }}
+            />
+          </>
         ) : (
           <section className="admin-panel">
             <div className="admin-panel-heading">

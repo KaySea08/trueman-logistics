@@ -27,7 +27,7 @@ services:
       - NODE_ENV=development
       - PORT=3000
       - DATABASE_URL=postgresql://${POSTGRES_USER:-trueman_app}:${POSTGRES_PASSWORD:-change_this_local_password}@postgres:5432/${POSTGRES_DB:-trueman_logistics}?schema=public
-      - REDIS_URL=redis://redis:6379
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-change_this_local_redis_password}@redis:6379
       - WEB_ORIGIN=http://localhost:${WEB_PORT:-5173}
       - AUTH_PEPPER=${AUTH_PEPPER:-}
       - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
@@ -97,7 +97,7 @@ services:
     environment:
       - NODE_ENV=development
       - DATABASE_URL=postgresql://${POSTGRES_USER:-trueman_app}:${POSTGRES_PASSWORD:-change_this_local_password}@postgres:5432/${POSTGRES_DB:-trueman_logistics}?schema=public
-      - REDIS_URL=redis://redis:6379
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-change_this_local_redis_password}@redis:6379
       - AUTH_PEPPER=${AUTH_PEPPER:-}
       - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
       - SMTP_HOST=${SMTP_HOST:-mailpit}
@@ -132,7 +132,7 @@ services:
     environment:
       - NODE_ENV=development
       - DATABASE_URL=postgresql://${POSTGRES_USER:-trueman_app}:${POSTGRES_PASSWORD:-change_this_local_password}@postgres:5432/${POSTGRES_DB:-trueman_logistics}?schema=public
-      - REDIS_URL=redis://redis:6379
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-change_this_local_redis_password}@redis:6379
       - AUTH_PEPPER=${AUTH_PEPPER:-}
       - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
       - SMTP_HOST=${SMTP_HOST:-mailpit}
@@ -172,8 +172,8 @@ services:
     image: axllent/mailpit:v1.21
     restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
   postgres:
     image: postgres:16-alpine
@@ -183,7 +183,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-trueman_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_local_password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -195,13 +195,17 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change_this_local_redis_password}
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-change_this_local_redis_password}"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10

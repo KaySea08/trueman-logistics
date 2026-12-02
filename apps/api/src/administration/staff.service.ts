@@ -443,4 +443,30 @@ export class StaffService {
       return { removed: assignment.role.name };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
+  async remove(actorUserId: string, staffId: string) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const actor = await tx.user.findFirst({ where: { id: actorUserId, status: "ACTIVE", mfaEnabled: true, userRoles: { some: { role: { name: "SUPER_ADMINISTRATOR" } } } }, select: { id: true } });
+        if (!actor) throw new ForbiddenException("Only a super administrator can delete staff accounts.");
+        const target = await tx.staffProfile.findUnique({
+          where: { id: staffId },
+          select: { id: true, employeeCode: true, userId: true, user: { select: { userRoles: { select: { role: { select: { name: true } } } } } } },
+        });
+        if (!target) throw new NotFoundException("Staff account not found.");
+        if (target.userId === actorUserId || target.user.userRoles.some(({ role }) => role.name === "SUPER_ADMINISTRATOR"))
+          throw new ForbiddenException("Super administrator accounts cannot be deleted here.");
+        await tx.staffProfile.updateMany({ where: { supervisorId: target.id }, data: { supervisorId: null } });
+        await tx.department.updateMany({ where: { headId: target.id }, data: { headId: null } });
+        await tx.staffProfile.delete({ where: { id: target.id } });
+        await tx.user.delete({ where: { id: target.userId } });
+        await this.audit.recordInTransaction(tx, { actorUserId, action: "STAFF_DELETED", targetType: "User", targetId: target.userId, outcome: "SUCCESS", metadata: { employeeCode: target.employeeCode } });
+        return { deleted: true };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+        throw new ConflictException("This account has shipment, finance or audit history that must be kept. Deactivate it instead.");
+      throw error;
+    }
+  }
 }

@@ -21,7 +21,7 @@ test("administrative MFA reset requires an MFA-enabled super administrator", asy
   assert.equal(targetRead, false);
 });
 
-test("register converts Prisma duplicate email constraint errors into a ConflictException", async () => {
+test("register returns a uniform response for a duplicate email constraint", async () => {
   const prisma = {
     user: {
       findUnique: async () => null,
@@ -49,19 +49,12 @@ test("register converts Prisma duplicate email constraint errors into a Conflict
     { record: async () => undefined } as any,
   );
 
-  await assert.rejects(
-    () =>
-      service.register({
-        email: "new@example.com",
-        password: "Password123",
-        fullName: "Test User",
-      }),
-    (error: unknown) => {
-      assert.ok(error instanceof ConflictException);
-      assert.match((error as Error).message, /email/i);
-      return true;
-    },
-  );
+  const result = await service.register({
+    email: "new@example.com",
+    password: "Password123",
+    fullName: "Test User",
+  });
+  assert.match(result.message, /If this email can be registered/);
 });
 
 test("a valid MFA login challenge cannot create two concurrent sessions", async () => {
@@ -396,4 +389,35 @@ test("email verification cannot reactivate a suspended account", async () => {
     service.verifyEmail("staff@example.invalid", "123456"),
     /Invalid or expired verification code/,
   );
+});
+
+test("an idle session is revoked and rejected", async () => {
+  let revoked = false;
+  const prisma = {
+    session: {
+      findUnique: async () => ({
+        id: "s1",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 3_600_000),
+        lastActivityAt: new Date(Date.now() - 24 * 3_600_000),
+        user: { status: "ACTIVE", userRoles: [] },
+      }),
+      updateMany: async () => { revoked = true; return { count: 1 }; },
+    },
+  } as any;
+  const service = new AuthService(prisma, { set: async () => "OK" } as any, {} as any, {} as any, {} as any);
+  assert.equal(await service.getSession("token"), null);
+  assert.equal(revoked, true);
+});
+
+test("password reset rejects a guess once the attempt budget is claimed", async () => {
+  const prisma = {
+    user: { findUnique: async () => ({ id: "u1" }) },
+    verificationChallenge: {
+      findFirst: async () => ({ id: "c1", codeDigest: "00" }),
+      updateMany: async () => ({ count: 0 }),
+    },
+  } as any;
+  const service = new AuthService(prisma, { incr: async () => 1, expire: async () => undefined } as any, {} as any, {} as any, {} as any);
+  await assert.rejects(() => service.resetPassword("a@b.co", "123456", "Password12345!"), /Invalid or expired/);
 });

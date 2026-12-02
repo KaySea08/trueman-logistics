@@ -205,6 +205,16 @@ export default function AdminQuoteRequests({
   const [metrics, setMetrics] = useState<QueueMetrics | null>(null);
   const [selected, setSelected] = useState<RequestDetail | null>(null);
   const [rateRuleId, setRateRuleId] = useState("");
+  const [rateDraft, setRateDraft] = useState({
+    name: "",
+    basis: "CHARGEABLE_KG",
+    currency: "USD",
+    ratePerUnit: "",
+    minimumCharge: "0",
+    handlingFee: "0",
+    anyDestination: false,
+  });
+  const [rateFormOpen, setRateFormOpen] = useState(false);
   const [assignedStaffId, setAssignedStaffId] = useState("");
   const [internalNote, setInternalNote] = useState("");
   const [search, setSearch] = useState("");
@@ -382,6 +392,43 @@ export default function AdminQuoteRequests({
           ? requestError.message
           : "Could not load the request details.",
       );
+    }
+  }
+
+  async function createRateRule(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const created = await adminRequest<RateRule>("/admin/rates", {
+        method: "POST",
+        body: JSON.stringify({
+          name: rateDraft.name.trim(),
+          mode: selected.mode,
+          basis: rateDraft.basis,
+          currency: rateDraft.currency.trim().toUpperCase(),
+          ratePerUnit: Number(rateDraft.ratePerUnit),
+          minimumCharge: Number(rateDraft.minimumCharge || 0),
+          handlingFee: Number(rateDraft.handlingFee || 0),
+          ...(rateDraft.anyDestination
+            ? {}
+            : { destinationCountryCode: selected.destinationCountryCode }),
+        }),
+      });
+      await loadRates();
+      setRateRuleId(created.id);
+      setRateFormOpen(false);
+      setNotice("Rate rule saved. Calculate the draft to continue.");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Could not save the rate rule.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -930,8 +977,103 @@ export default function AdminQuoteRequests({
                 {!matchingRates.length && (
                   <p className="admin-quote-instructions">
                     No active rate rule matches this method and destination.
-                    Create or update a rate rule first.
+                    {canManageAll
+                      ? " Add one below to price this request."
+                      : " Ask a super administrator or operations manager to add one."}
                   </p>
+                )}
+                {canManageAll && (
+                  <div className="admin-quote-rate-form">
+                    <button
+                      type="button"
+                      className="admin-secondary"
+                      aria-expanded={rateFormOpen}
+                      onClick={() => setRateFormOpen((open) => !open)}
+                    >
+                      {rateFormOpen ? "Cancel new rate rule" : "Add rate rule"}
+                    </button>
+                    {rateFormOpen && (
+                      <form className="admin-form" onSubmit={createRateRule}>
+                        <label>
+                          Rule name
+                          <input
+                            required
+                            minLength={3}
+                            maxLength={100}
+                            placeholder={`${human(selected.mode)} to ${selected.destinationCountryCode}`}
+                            value={rateDraft.name}
+                            onChange={(event) => setRateDraft({ ...rateDraft, name: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Charged by
+                          <select
+                            value={rateDraft.basis}
+                            onChange={(event) => setRateDraft({ ...rateDraft, basis: event.target.value })}
+                          >
+                            <option value="CHARGEABLE_KG">Chargeable weight (kg)</option>
+                            <option value="ACTUAL_KG">Actual weight (kg)</option>
+                            <option value="CBM">Volume (CBM)</option>
+                          </select>
+                        </label>
+                        <label>
+                          Currency (3 letters)
+                          <input
+                            required
+                            pattern="[A-Za-z]{3}"
+                            maxLength={3}
+                            value={rateDraft.currency}
+                            onChange={(event) => setRateDraft({ ...rateDraft, currency: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Rate per unit
+                          <input
+                            required
+                            type="number"
+                            min="0.0001"
+                            step="0.0001"
+                            inputMode="decimal"
+                            value={rateDraft.ratePerUnit}
+                            onChange={(event) => setRateDraft({ ...rateDraft, ratePerUnit: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Minimum charge
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={rateDraft.minimumCharge}
+                            onChange={(event) => setRateDraft({ ...rateDraft, minimumCharge: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Handling fee
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={rateDraft.handlingFee}
+                            onChange={(event) => setRateDraft({ ...rateDraft, handlingFee: event.target.value })}
+                          />
+                        </label>
+                        <label className="admin-quote-approval">
+                          <input
+                            type="checkbox"
+                            checked={rateDraft.anyDestination}
+                            onChange={(event) => setRateDraft({ ...rateDraft, anyDestination: event.target.checked })}
+                          />
+                          Apply to every destination (otherwise only {selected.destinationCountryCode})
+                        </label>
+                        <button className="admin-primary" disabled={busy}>
+                          {busy ? "Saving…" : "Save rate rule"}
+                        </button>
+                      </form>
+                    )}
+                  </div>
                 )}
                 <div className="admin-quote-pricing-fields">
                   {pricingFields.map((field) => (
