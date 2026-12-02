@@ -33,6 +33,11 @@ button,
 input {
   font: inherit;
 }
+body input:not([type="checkbox"]):not([type="radio"]),
+body select,
+body textarea {
+  font-weight: 400;
+}
 :focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;

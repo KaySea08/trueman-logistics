@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { Eye, EyeOff, RefreshCw, Search } from "lucide-react";
 import { apiRequest } from "../api/client";
 
 type StaffEntry = {
@@ -60,6 +60,7 @@ export default function AdminStaffDirectory({
   const [generateEmployeeCode, setGenerateEmployeeCode] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState("");
   const [creating, setCreating] = useState(false);
   const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
@@ -156,6 +157,7 @@ export default function AdminStaffDirectory({
         },
       );
       setPassword("");
+      setShowPassword(false);
       setFullName("");
       setEmployeeCode("");
       setGenerateEmployeeCode(true);
@@ -292,6 +294,7 @@ export default function AdminStaffDirectory({
             onClick={() => {
               setShowCreate((value) => !value);
               setPassword("");
+              setShowPassword(false);
             }}
           >
             {showCreate ? "Cancel" : "Create staff account"}
@@ -369,16 +372,27 @@ export default function AdminStaffDirectory({
           </label>
           <label>
             Temporary password
-            <input
-              type="password"
-              required
-              minLength={12}
-              maxLength={100}
-              autoComplete="new-password"
-              placeholder="At least 12 characters"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <span className="admin-password-field">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={12}
+                maxLength={100}
+                autoComplete="new-password"
+                placeholder="At least 12 characters"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <button
+                type="button"
+                className="admin-password-toggle"
+                aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </span>
           </label>
           <label>
             Role

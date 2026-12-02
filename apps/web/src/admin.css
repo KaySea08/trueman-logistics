@@ -1446,6 +1446,11 @@
 .admin-app button {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
+.admin-app input:not([type="checkbox"]):not([type="radio"]),
+.admin-app select,
+.admin-app textarea {
+  font-weight: 400;
+}
 .admin-app :focus-visible {
   outline: 3px solid #4d9aaa;
   outline-offset: 2px;
