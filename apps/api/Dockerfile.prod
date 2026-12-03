@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+# Production image for the Trueman API and its background workers.
+# Build from the repository root:  docker build -f apps/api/Dockerfile.prod -t trueman-api .
+ARG NODE_IMAGE=node:22-alpine
+
+FROM ${NODE_IMAGE} AS base
+RUN npm install -g pnpm@10.20.0 --no-fund --no-audit
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+
+FROM base AS build
+RUN apk add --no-cache python3 make g++ openssl
+RUN pnpm install --frozen-lockfile --filter @trueman/api
+COPY apps/api apps/api
+RUN pnpm --filter @trueman/api exec prisma generate \
+ && pnpm --filter @trueman/api run build
+
+FROM base AS prod-deps
+RUN apk add --no-cache python3 make g++ openssl
+RUN pnpm install --frozen-lockfile --prod --filter @trueman/api
+COPY apps/api/prisma apps/api/prisma
+RUN pnpm --filter @trueman/api exec prisma generate
+
+FROM ${NODE_IMAGE} AS runtime
+RUN apk add --no-cache openssl tini
+ENV NODE_ENV=production \
+    PORT=3000 \
+    PATH=/app/apps/api/node_modules/.bin:$PATH
+WORKDIR /app/apps/api
+COPY --from=prod-deps --chown=node:node /app/node_modules /app/node_modules
+COPY --from=prod-deps --chown=node:node /app/apps/api/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/api/dist ./dist
+COPY --chown=node:node apps/api/package.json ./package.json
+COPY --chown=node:node apps/api/prisma ./prisma
+COPY --chown=node:node apps/api/scripts ./scripts
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/sbin/tini", "--"]
+# API by default. Worker services override the start command:
+#   node dist/quotes/quote-worker.js
+#   node dist/payments/payment-worker.js
+CMD ["node", "dist/main.js"]

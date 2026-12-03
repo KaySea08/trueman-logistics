@@ -1,19 +1,35 @@
-node_modules/
-dist/
-build/
-coverage/
+# Local development tools
+**/.codex/
+**/.gemini/
+**/.impeccable/
+.github/
+**/.perf-baseline/
+**/.claude/
+**/.cursor/
+**/.agents/
+**/.agent/
+
+# Dependencies
+**/node_modules/
+
+# Build artifacts
+**/dist/
+**/build/
+**/coverage/
+*.tsbuildinfo
+
+# Environment variables
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Logs
 *.log
+
+# Operating system files
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/
-# Dependencies
-node_modules/
-
-# Build outputs
-dist/
-
-# TypeScript build cache
-*.tsbuildinfo

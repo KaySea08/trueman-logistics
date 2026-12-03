@@ -6,7 +6,9 @@
     "start:dev": "prisma generate && nest start --watch",
     "start:quote-worker": "nest build && node dist/quotes/quote-worker.js",
     "start:payment-worker": "nest build && node dist/payments/payment-worker.js",
+    "start:prod": "node dist/main.js",
     "start:quote-worker:prod": "node dist/quotes/quote-worker.js",
+    "start:payment-worker:prod": "node dist/payments/payment-worker.js",
     "build": "nest build",
     "typecheck": "tsc --noEmit",
     "test:quotes": "tsx --test src/quotes/quotes.service.spec.ts",
@@ -32,9 +34,11 @@
     "ioredis": "^5.4.2",
     "nodemailer": "^10.6.3",
     "otplib": "^12.0.1",
+    "prisma": "^6.19.3",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "tsx": "^4.19.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.4.9",
@@ -43,8 +47,6 @@
     "@types/node": "^22.10.2",
     "@types/nodemailer": "^6.4.17",
     "@types/qrcode": "^1.5.5",
-    "prisma": "^6.19.3",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   },
   "prisma": {

@@ -17,6 +17,7 @@ import { AuditService } from "../common/audit.service";
 import { MailService } from "../mail/mail.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { REDIS } from "../redis/redis.module";
+import { describeWorkerError, PollBackoff } from "../common/worker-resilience";
 
 const ADMIN_QUOTE_CHANNEL = "trueman:admin:quote-requests";
 const CUSTOMER_QUOTE_CHANNEL = "trueman:customer:quote-requests";
@@ -64,18 +65,20 @@ export class QuoteOutboxWorker implements OnModuleInit, OnModuleDestroy {
       100,
       Number(process.env.QUOTE_OUTBOX_POLL_MS ?? 500),
     );
+    const backoff = new PollBackoff({ baseMs: pollMs });
     while (this.active) {
       let processed = 0;
+      let delayMs: number;
       try {
         processed = await this.processBatch();
+        if (backoff.success()) this.logger.log("Outbox worker recovered");
+        delayMs = processed ? 20 : pollMs;
       } catch (error) {
-        this.logger.error(
-          `Outbox poll failed: ${error instanceof Error ? error.name : "UnknownError"}`,
-          error instanceof Error ? error.stack : undefined,
-        );
+        delayMs = backoff.failure();
+        if (backoff.shouldLog()) this.logger.error(`Outbox poll failed (${backoff.consecutiveFailures} consecutive, retry in ${delayMs}ms): ${describeWorkerError(error)}`);
       }
       if (!this.active) break;
-      await this.waitForNextPoll(processed ? 20 : pollMs);
+      await this.waitForNextPoll(delayMs);
     }
   }
 

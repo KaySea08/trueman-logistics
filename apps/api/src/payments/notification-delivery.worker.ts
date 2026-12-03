@@ -4,6 +4,7 @@ import Redis from "ioredis";
 import { MailService } from "../mail/mail.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { REDIS } from "../redis/redis.module";
+import { describeWorkerError, PollBackoff } from "../common/worker-resilience";
 
 @Injectable()
 export class NotificationDeliveryWorker implements OnModuleInit, OnModuleDestroy {
@@ -14,6 +15,9 @@ export class NotificationDeliveryWorker implements OnModuleInit, OnModuleDestroy
   onModuleInit() { if (process.env.NOTIFICATION_WORKER_ENABLED !== "true") return; this.active = true; void this.run(); }
   onModuleDestroy() { this.active = false; if (this.timer) clearTimeout(this.timer); }
   private async run() {
+    const pollMs = Number(process.env.NOTIFICATION_WORKER_POLL_MS ?? 1000);
+    const backoff = new PollBackoff({ baseMs: pollMs });
+    let delayMs = pollMs;
     while (this.active) {
       try {
         const now = new Date();
@@ -25,11 +29,14 @@ export class NotificationDeliveryWorker implements OnModuleInit, OnModuleDestroy
           select: { id: true },
         });
         await Promise.all(events.map(({ id }) => this.deliver(id)));
+        if (backoff.success()) this.logger.log("Notification worker recovered");
+        delayMs = pollMs;
         if (events.length) continue;
       } catch (error) {
-        this.logger.error(`Notification worker poll failed: ${error instanceof Error ? error.name : "UnknownError"}`);
+        delayMs = backoff.failure();
+        if (backoff.shouldLog()) this.logger.error(`Notification worker poll failed (${backoff.consecutiveFailures} consecutive, retry in ${delayMs}ms): ${describeWorkerError(error)}`);
       }
-      await new Promise<void>((resolve) => { this.timer = setTimeout(() => { this.timer = null; resolve(); }, Number(process.env.NOTIFICATION_WORKER_POLL_MS ?? 1000)); });
+      await new Promise<void>((resolve) => { this.timer = setTimeout(() => { this.timer = null; resolve(); }, delayMs); });
     }
   }
   private async deliver(id: string) {

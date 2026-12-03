@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Lenis from "lenis";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -652,6 +652,7 @@ export default function App() {
   const [dashboardLoginDismissed, setDashboardLoginDismissed] = useState(false);
   const [inquiryService, setInquiryService] = useState<string | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const isCustomer = Boolean(user?.roles.includes("CUSTOMER"));
   const openQuote = useCallback(() => setQuoteOpen(true), []);
 
   function openLogin(returnTo = "/dashboard") {
@@ -662,7 +663,7 @@ export default function App() {
 
   function closeLogin() {
     setAccountOpen(false);
-    if (location.pathname === "/dashboard" && !user) {
+    if (location.pathname === "/dashboard" && !isCustomer) {
       setDashboardLoginDismissed(true);
     }
   }
@@ -676,7 +677,7 @@ export default function App() {
     if (
       location.pathname !== "/dashboard" ||
       loading ||
-      user ||
+      isCustomer ||
       accountOpen ||
       dashboardLoginDismissed
     )
@@ -690,7 +691,7 @@ export default function App() {
     location.pathname,
     location.search,
     setReturnTo,
-    user,
+    isCustomer,
   ]);
 
   useEffect(() => {
@@ -736,7 +737,7 @@ export default function App() {
         </main>
       );
     }
-    if (!user) {
+    if (!isCustomer) {
       return (
         <main className="customer-surface customer-dashboard-gate">
           <div className="customer-dashboard-gate-content">
@@ -755,9 +756,6 @@ export default function App() {
         </main>
       );
     }
-    if (!user.roles.includes("CUSTOMER"))
-      return <Navigate to="/admin" replace />;
-
     return (
       <Suspense fallback={<RouteLoading />}>
         <div className="customer-surface">

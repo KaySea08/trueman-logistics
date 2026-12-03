@@ -18,7 +18,7 @@ type Mode =
 export default function LoginDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useModalFocus<HTMLElement>(onClose);
   const navigate = useNavigate();
-  const { login, verifyMfa, setupMfa, enableMfa, consumeReturnTo, returnTo } = useAuth();
+  const { login, logout, verifyMfa, setupMfa, enableMfa, consumeReturnTo, returnTo } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +35,17 @@ export default function LoginDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   async function finishSignIn(authUser: AuthUser) {
+    if (!authUser.roles.includes("CUSTOMER")) {
+      await logout().catch(() => undefined);
+      setPassword("");
+      setCode("");
+      setChallenge("");
+      setMode("login");
+      setError(
+        "This is a staff account. Please sign in through the Staff Portal instead.",
+      );
+      return;
+    }
     setSignedInAs(
       authUser.customer?.displayName || authUser.email || "your account",
     );
@@ -104,7 +115,7 @@ export default function LoginDialog({ onClose }: { onClose: () => void }) {
         setPassword("");
         setMode("verify");
         setMessage(
-          "We sent a verification code to your email. In local development, open Mailpit at http://localhost:8025.",
+          "We sent a verification code to your email.",
         );
       } else if (mode === "verify") {
         setCode("");

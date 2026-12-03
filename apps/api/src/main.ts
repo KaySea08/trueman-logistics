@@ -4,21 +4,13 @@ import { NestFactory } from "@nestjs/core";
 import cookieParser = require("cookie-parser");
 import helmet from "helmet";
 import { AppModule } from "./app.module";
-function assertProductionConfig() {
-  if (process.env.NODE_ENV !== "production") return;
-  const missing = ["DATABASE_URL", "REDIS_URL", "WEB_ORIGIN", "AUTH_PEPPER", "MFA_ENCRYPTION_KEY"].filter((k) => !process.env[k]);
-  const weak = [
-    (process.env.AUTH_PEPPER ?? "").length < 32 && "AUTH_PEPPER (min 32 chars)",
-    !/^[0-9a-f]{64}$/i.test(process.env.MFA_ENCRYPTION_KEY ?? "") && "MFA_ENCRYPTION_KEY (64 hex chars)",
-    /change_this|localhost/.test(`${process.env.DATABASE_URL ?? ""}${process.env.REDIS_URL ?? ""}`) && "DATABASE_URL/REDIS_URL (default credentials or localhost)",
-    /localhost|127\.0\.0\.1|^http:/.test(process.env.WEB_ORIGIN ?? "") && "WEB_ORIGIN (must be https and not localhost)",
-  ].filter(Boolean);
-  if (missing.length || weak.length)
-    throw new Error(`Refusing to start in production. Missing: [${missing.join(", ")}]. Invalid: [${weak.join(", ")}].`);
-}
+import { assertProductionConfig } from "./common/production-config";
 async function bootstrap() {
   assertProductionConfig();
   const app = await NestFactory.create(AppModule, { bodyParser: true, rawBody: true });
+  // Number of trusted reverse-proxy hops so req.ip (rate limiting, audit) is the real client address.
+  const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+  if (trustedProxyHops > 0) app.getHttpAdapter().getInstance().set("trust proxy", trustedProxyHops);
   const origins = (process.env.WEB_ORIGIN ?? "http://localhost:5173")
     .split(",")
     .map((x) => x.trim());
@@ -39,6 +31,6 @@ async function bootstrap() {
   );
   app.setGlobalPrefix("api/v1");
   app.enableShutdownHooks();
-  await app.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
+  await app.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? "0.0.0.0");
 }
 void bootstrap();

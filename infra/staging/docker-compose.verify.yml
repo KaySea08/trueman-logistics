@@ -1,0 +1,83 @@
+# Local, isolated verification of the production images. Not used for development or deployment.
+# It has its own project name, network and throw-away database (tmpfs), so it never touches the dev stack or its volumes.
+# Required environment (set in the PowerShell session, never stored in files):
+#   VERIFY_DB_PASSWORD, VERIFY_REDIS_PASSWORD, VERIFY_AUTH_PEPPER, VERIFY_MFA_KEY
+name: trueman-verify
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://verify:${VERIFY_DB_PASSWORD}@pg:5432/verify?schema=public
+  REDIS_URL: redis://:${VERIFY_REDIS_PASSWORD}@redis:6379
+  AUTH_PEPPER: ${VERIFY_AUTH_PEPPER}
+  MFA_ENCRYPTION_KEY: ${VERIFY_MFA_KEY}
+  WEB_ORIGIN: https://staging.example.test
+  WEB_PUBLIC_URL: https://staging.example.test
+  TRUST_PROXY_HOPS: "1"
+
+services:
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: verify
+      POSTGRES_USER: verify
+      POSTGRES_PASSWORD: ${VERIFY_DB_PASSWORD}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verify -d verify"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${VERIFY_REDIS_PASSWORD}"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"${VERIFY_REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    image: trueman-api:staging-test
+    command: ["prisma", "migrate", "deploy"]
+    environment: *api-env
+    depends_on:
+      pg: { condition: service_healthy }
+
+  api:
+    image: trueman-api:staging-test
+    environment:
+      <<: *api-env
+      HOST: "::"
+      TRUST_PROXY_HOPS: "1"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  quote-worker:
+    image: trueman-api:staging-test
+    command: ["node", "dist/quotes/quote-worker.js"]
+    environment: *api-env
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  payment-worker:
+    image: trueman-api:staging-test
+    command: ["node", "dist/payments/payment-worker.js"]
+    environment: *api-env
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    image: trueman-web:staging-test
+    environment:
+      PORT: "8080"
+      API_UPSTREAM: http://api:3000
+      NGINX_RESOLVER: 127.0.0.11
+      STAGING_BASIC_AUTH_REQUIRED: "false"
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      - api

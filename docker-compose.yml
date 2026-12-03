@@ -16,6 +16,21 @@ services:
     depends_on:
       - api
 
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: "no"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-trueman_app}:${POSTGRES_PASSWORD:-change_this_local_password}@postgres:5432/${POSTGRES_DB:-trueman_logistics}?schema=public
+    volumes:
+      - ./apps/api:/workspace/apps/api
+      - /workspace/apps/api/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
   api:
     build:
       context: .
@@ -69,6 +84,8 @@ services:
       - ./apps/api:/workspace/apps/api
       - /workspace/apps/api/node_modules
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -116,6 +133,8 @@ services:
       - ./apps/api:/workspace/apps/api
       - /workspace/apps/api/node_modules
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -161,6 +180,8 @@ services:
       - ./apps/api:/workspace/apps/api
       - /workspace/apps/api/node_modules
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
