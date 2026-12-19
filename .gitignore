@@ -33,3 +33,7 @@
 Thumbs.db
 .vscode/
 .idea/
+
+# Local design instructions
+/UNVIBE.md
+/.github/copilot-instructions.md
